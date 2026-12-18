@@ -27,6 +27,7 @@ Control {
 
     // 本地进度优先，其次服务端
     readonly property int resumePage: {
+        const _rev = AppController.progressRevision   // 进度变了要重算这个绑定
         const local = AppController.savedProgress(AppController.selectedComicId)
         if (local > 0) return local + 1
         return dataByRole(ComicItem.CurrentPageRole)

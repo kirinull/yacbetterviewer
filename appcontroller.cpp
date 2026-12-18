@@ -73,6 +73,10 @@ AppController::AppController(QObject *parent)
     m_sortMode = settings.value(QStringLiteral("sort/mode"), 0).toInt();
     m_sortAscending = settings.value(QStringLiteral("sort/ascending"), false).toBool();
 
+    // 分页设置
+    m_pagedMode = settings.value(QStringLiteral("view/pagedMode"), false).toBool();
+    m_pageSize = qBound(1, settings.value(QStringLiteral("view/pageSize"), 100).toInt(), 2000);
+
     connect(this, &AppController::currentComicIdChanged, this, [this](){
         // "selected" is "current"
         // 切到下一本时不要关阅读器，否则会闪一下详情页
@@ -151,13 +155,6 @@ void AppController::updateComicsInFolder(QString folderId)
 
                 m_allComics = QJsonArray();
 
-    // 建 id -> 下标索引，供按 id 查找用。
-    // 原来按 id 找一本要遍历全量 2243 条，开一本书的路径上要扫七次。
-    m_indexById.clear();
-    m_indexById.reserve(m_allComics.size());
-    for (int i = 0; i < m_allComics.size(); ++i) {
-        m_indexById.insert(m_allComics.at(i).toObject()["id"].toString(), i);
-    }
                 for (const QJsonValue & value : array) {
                     QJsonObject obj = value.toObject();
                     if (obj["type"].toString() == QLatin1String("folder")) {
@@ -165,6 +162,15 @@ void AppController::updateComicsInFolder(QString folderId)
                     } else {
                         m_allComics.append(obj);
                     }
+                }
+
+                // 建 id -> 下标索引，供按 id 查找用。
+                // 必须在 m_allComics 填完之后建：上一版把这段插到了填充循环前面，
+                // 索引一直是空的，作者、社团、历史、服务端进度全都查不到。
+                m_indexById.clear();
+                m_indexById.reserve(m_allComics.size());
+                for (int i = 0; i < m_allComics.size(); ++i) {
+                    m_indexById.insert(m_allComics.at(i).toObject()["id"].toString(), i);
                 }
                 m_totalComicCount = m_allComics.size();
                 emit totalComicCountChanged();
@@ -314,12 +320,41 @@ void AppController::repopulateComicsModel()
         break;
     }
 
+    // 分页：模型里只装当前页的切片；无限流模式装全部。
+    const int totalRows = rows.size();
+    const int pageCount = m_pagedMode
+            ? qMax(1, (totalRows + m_pageSize - 1) / m_pageSize)
+            : 1;
+    if (m_listPageCount != pageCount) {
+        m_listPageCount = pageCount;
+        emit listPageCountChanged();
+    }
+    const int clampedPage = qBound(0, m_listPage, pageCount - 1);
+    if (m_listPage != clampedPage) {
+        m_listPage = clampedPage;
+        emit listPageChanged();
+    }
+
+    int begin = 0;
+    int end = totalRows;
+    if (m_pagedMode) {
+        begin = m_listPage * m_pageSize;
+        end = qMin(begin + m_pageSize, totalRows);
+    }
+
     // 批量插入：appendRow 每行发一次 rowsInserted，2243 行就是 2243 次信号，
     // 每次都会让挂在上面的 GridView 处理一遍插入。改成 appendRows 只发一次。
     QList<QStandardItem *> items;
-    items.reserve(rows.size());
-    for (const Row &row : std::as_const(rows)) {
-        items.append(new ComicItem(row.obj, row.name));
+    items.reserve(end - begin);
+    for (int i = begin; i < end; ++i) {
+        const Row &row = rows.at(i);
+        auto *item = new ComicItem(row.obj, row.name);
+        // 角标显示本地进度，本地没有才保留服务端的兜底值
+        const int local = savedProgress(row.obj["id"].toString());
+        if (local > 0) {
+            item->setData(local, ComicItem::CurrentPageRole);
+        }
+        items.append(item);
     }
     if (!items.isEmpty()) {
         m_comicsModel->invisibleRootItem()->appendRows(items);
@@ -396,6 +431,7 @@ void AppController::setSort(int mode, bool ascending)
     // 重新排列后旧行号失去意义，归零回顶部。
     // 这是唯一该回顶部的场景；点开漫画返回、重启 App 都应该停在原处。
     resetListPosition();
+    resetListPage();
 
     emit sortModeChanged();
     emit sortAscendingChanged();
@@ -440,6 +476,7 @@ void AppController::reshuffleRandom()
 {
     // 换了一批顺序，同样归零回顶部
     resetListPosition();
+    resetListPage();
     rebuildRandomRanks(true);
 }
 
@@ -493,6 +530,7 @@ void AppController::setShowFinished(bool show)
         emit showFavoritesChanged();
     }
     emit showFinishedChanged();
+    resetListPage();
     repopulateComicsModel();
 }
 
@@ -532,6 +570,7 @@ void AppController::setShowFavorites(bool show)
         emit showFinishedChanged();
     }
     emit showFavoritesChanged();
+    resetListPage();
     repopulateComicsModel();
 }
 
@@ -607,6 +646,7 @@ void AppController::setFilter(const QString &text)
     }
     m_filterText = text;
     emit filterTextChanged();
+    resetListPage();
     repopulateComicsModel();
 }
 
@@ -676,6 +716,18 @@ void AppController::saveProgress(const QString &comicId, int page)
     m_progressCache.insert(comicId, page);
     QSettings settings;
     settings.setValue(QStringLiteral("progress/%1").arg(comicId), page);
+
+    ++m_progressRevision;
+    emit progressChanged();
+
+    // 列表里的进度角标立刻跟着变，不用等下次 repopulate
+    for (int i = 0; i < m_comicsModel->rowCount(); ++i) {
+        const QModelIndex idx = m_comicsModel->index(i, 0);
+        if (m_comicsModel->data(idx, ComicItem::IdRole).toString() == comicId) {
+            m_comicsModel->setData(idx, page, ComicItem::CurrentPageRole);
+            break;
+        }
+    }
 }
 
 int AppController::serverProgress() const
@@ -883,6 +935,7 @@ void AppController::filterByAuthor(const QString &author)
     emit showFavoritesChanged();
     // 回到列表
     setProperty("selectedComicId", "");
+    resetListPage();
     repopulateComicsModel();
 }
 
@@ -911,6 +964,7 @@ void AppController::filterByCircle(const QString &circle)
     emit showFinishedChanged();
     emit showFavoritesChanged();
     setProperty("selectedComicId", "");
+    resetListPage();
     repopulateComicsModel();
 }
 
@@ -921,7 +975,100 @@ void AppController::clearAuthorFilter()
     }
     m_authorFilter.clear();
     emit authorFilterChanged();
+    resetListPage();
     repopulateComicsModel();
+}
+
+void AppController::resetListPage()
+{
+    if (m_listPage == 0) {
+        return;
+    }
+    m_listPage = 0;
+    emit listPageChanged();
+}
+
+bool AppController::pagedMode() const
+{
+    return m_pagedMode;
+}
+
+void AppController::setPagedMode(bool on)
+{
+    if (m_pagedMode == on) {
+        return;
+    }
+    m_pagedMode = on;
+    QSettings settings;
+    settings.setValue(QStringLiteral("view/pagedMode"), on);
+
+    m_listPage = 0;
+    resetListPosition();
+    emit pagedModeChanged();
+    emit listPageChanged();
+    repopulateComicsModel();
+}
+
+int AppController::pageSize() const
+{
+    return m_pageSize;
+}
+
+void AppController::setPageSize(int size)
+{
+    size = qBound(1, size, 2000);
+    if (m_pageSize == size) {
+        return;
+    }
+    m_pageSize = size;
+    QSettings settings;
+    settings.setValue(QStringLiteral("view/pageSize"), size);
+
+    m_listPage = 0;
+    resetListPosition();
+    emit pageSizeChanged();
+    emit listPageChanged();
+    repopulateComicsModel();
+}
+
+int AppController::listPage() const
+{
+    return m_listPage;
+}
+
+void AppController::setListPage(int page)
+{
+    if (!m_pagedMode) {
+        return;
+    }
+    const int target = qBound(0, page, qMax(0, m_listPageCount - 1));
+    if (target == m_listPage) {
+        return;
+    }
+    m_listPage = target;
+    resetListPosition();
+    emit listPageChanged();
+    repopulateComicsModel();
+}
+
+int AppController::listPageCount() const
+{
+    return m_listPageCount;
+}
+
+void AppController::nextListPage()
+{
+    setListPage(m_listPage + 1);
+}
+
+void AppController::prevListPage()
+{
+    setListPage(m_listPage - 1);
+}
+
+int AppController::progressRevision() const
+{
+    return m_progressRevision;
 }
 
 QNetworkRequestFactory AppController::apiFactory() const

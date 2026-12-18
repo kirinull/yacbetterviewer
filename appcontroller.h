@@ -48,6 +48,13 @@ public:
     Q_PROPERTY(int gridFirstIndex READ gridFirstIndex WRITE setGridFirstIndex NOTIFY gridFirstIndexChanged FINAL)
     // 列表列数，1 到 4，用户可切，持久化
     Q_PROPERTY(int columnCount READ columnCount WRITE setColumnCount NOTIFY columnCountChanged FINAL)
+    // 分页模式：默认关闭（无限流，一次装全部）
+    Q_PROPERTY(bool pagedMode READ pagedMode WRITE setPagedMode NOTIFY pagedModeChanged FINAL)
+    Q_PROPERTY(int pageSize READ pageSize WRITE setPageSize NOTIFY pageSizeChanged FINAL)
+    Q_PROPERTY(int listPage READ listPage WRITE setListPage NOTIFY listPageChanged FINAL)
+    Q_PROPERTY(int listPageCount READ listPageCount NOTIFY listPageCountChanged FINAL)
+    // 进度一改就 +1，让 QML 里 savedProgress 的绑定能重算
+    Q_PROPERTY(int progressRevision READ progressRevision NOTIFY progressChanged FINAL)
 
     // 排序方式，与 QML 下拉菜单的 index 对应
     enum SortMode {
@@ -115,6 +122,18 @@ public:
     int columnCount() const;
     void setColumnCount(int count);
 
+    // 分页浏览
+    bool pagedMode() const;
+    void setPagedMode(bool on);
+    int pageSize() const;
+    void setPageSize(int size);
+    int listPage() const;
+    void setListPage(int page);
+    int listPageCount() const;
+    Q_INVOKABLE void nextListPage();
+    Q_INVOKABLE void prevListPage();
+    int progressRevision() const;
+
     // 浏览历史：记录打开过的漫画，最新的在前，上限 100 条
     Q_INVOKABLE QVariantList historyList() const;
     Q_INVOKABLE void clearHistory();
@@ -149,6 +168,11 @@ signals:
     void gridScrollYChanged();
     void gridFirstIndexChanged();
     void columnCountChanged();
+    void pagedModeChanged();
+    void pageSizeChanged();
+    void listPageChanged();
+    void listPageCountChanged();
+    void progressChanged();
     void historyChanged();
     void comicsReloaded();
 
@@ -166,6 +190,7 @@ private:
     void rebuildRandomRanks(bool forceNewSeed);
     // 归零列表位置，仅在重新排列（换排序/随机/列数）时调用
     void resetListPosition();
+    void resetListPage();
     static QString extractAuthor(const QString &fileName);
     static QString extractCircle(const QString &fileName);
 
@@ -202,6 +227,11 @@ private:
     double m_gridScrollY = 0;       // 列表滚动位置（像素）
     int m_gridFirstIndex = -1;      // 列表首个可见项索引（比像素可靠）
     int m_columnCount = 2;          // 列表列数
+    bool m_pagedMode = false;       // 分页浏览，默认关闭（无限流）
+    int m_pageSize = 100;           // 分页模式下每页本数
+    int m_listPage = 0;             // 当前页，0-based
+    int m_listPageCount = 1;        // 总页数
+    int m_progressRevision = 0;     // 进度变更代号，给 QML 绑定用
     QStringList m_history;          // 浏览历史 comicId，最新的在前
     QTimer *m_scrollSaveTimer = nullptr;  // 滚动位置落盘节流
     QString m_pageCacheDir;         // 页面图片缓存目录

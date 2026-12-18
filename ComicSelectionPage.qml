@@ -42,6 +42,122 @@ Item {
                     AppController.selectedLibraryId = -1
                 }
             }
+
+            // ---- 显示设置 ----
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 1
+                color: Qt.rgba(0.5, 0.5, 0.5, 0.3)
+            }
+            Label {
+                text: "显示设置"
+                font.pixelSize: 13
+                font.bold: true
+                Layout.leftMargin: 12
+                Layout.topMargin: 2
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.leftMargin: 12
+                Layout.rightMargin: 12
+                spacing: 4
+
+                Label {
+                    text: "列数"
+                    font.pixelSize: 13
+                    Layout.preferredWidth: 52
+                }
+                ToolButton {
+                    text: "1"
+                    font.pixelSize: 13
+                    Layout.preferredWidth: 36
+                    opacity: AppController.columnCount === 1 ? 1.0 : 0.45
+                    onClicked: AppController.columnCount = 1
+                }
+                ToolButton {
+                    text: "2"
+                    font.pixelSize: 13
+                    Layout.preferredWidth: 36
+                    opacity: AppController.columnCount === 2 ? 1.0 : 0.45
+                    onClicked: AppController.columnCount = 2
+                }
+                ToolButton {
+                    text: "3"
+                    font.pixelSize: 13
+                    Layout.preferredWidth: 36
+                    opacity: AppController.columnCount === 3 ? 1.0 : 0.45
+                    onClicked: AppController.columnCount = 3
+                }
+                ToolButton {
+                    text: "4"
+                    font.pixelSize: 13
+                    Layout.preferredWidth: 36
+                    opacity: AppController.columnCount === 4 ? 1.0 : 0.45
+                    onClicked: AppController.columnCount = 4
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.leftMargin: 12
+                Layout.rightMargin: 4
+                spacing: 2
+
+                Label {
+                    text: "分页浏览"
+                    font.pixelSize: 13
+                    Layout.fillWidth: true
+                }
+                Switch {
+                    id: pagedSwitch
+                    Component.onCompleted: checked = AppController.pagedMode
+                    onClicked: AppController.pagedMode = checked
+                }
+            }
+
+            ColumnLayout {
+                visible: AppController.pagedMode
+                Layout.fillWidth: true
+                Layout.leftMargin: 12
+                Layout.rightMargin: 12
+                spacing: 2
+
+                Label {
+                    text: `每页数量：${AppController.pageSize} 本`
+                    font.pixelSize: 12
+                    opacity: 0.7
+                }
+                RowLayout {
+                    spacing: 4
+                    ToolButton {
+                        text: "100"
+                        font.pixelSize: 13
+                        Layout.preferredWidth: 42
+                        opacity: AppController.pageSize === 100 ? 1.0 : 0.45
+                        onClicked: AppController.pageSize = 100
+                    }
+                    ToolButton {
+                        text: "50"
+                        font.pixelSize: 13
+                        Layout.preferredWidth: 42
+                        opacity: AppController.pageSize === 50 ? 1.0 : 0.45
+                        onClicked: AppController.pageSize = 50
+                    }
+                    ToolButton {
+                        text: "20"
+                        font.pixelSize: 13
+                        Layout.preferredWidth: 42
+                        opacity: AppController.pageSize === 20 ? 1.0 : 0.45
+                        onClicked: AppController.pageSize = 20
+                    }
+                    ToolButton {
+                        text: "自定义…"
+                        font.pixelSize: 13
+                        onClicked: pageSizeDialog.open()
+                    }
+                }
+            }
         }
     }
 
@@ -584,6 +700,82 @@ Item {
             ScrollBar.vertical: ScrollBar { }
         }
 
+        // 分页栏：仅在分页模式显示。放在列表下方，和上下页、每页数量同一条。
+        Rectangle {
+            id: pageBar
+            visible: AppController.pagedMode
+            Layout.fillWidth: true
+            Layout.preferredHeight: visible ? 46 : 0
+            color: sysPalette.window
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 4
+                anchors.rightMargin: 4
+                spacing: 2
+
+                ToolButton {
+                    text: "‹"
+                    font.pixelSize: 22
+                    Layout.preferredWidth: 44
+                    padding: 0
+                    enabled: AppController.listPage > 0
+                    opacity: enabled ? 1.0 : 0.35
+                    onClicked: AppController.prevListPage()
+                }
+                Label {
+                    text: `第 ${AppController.listPage + 1} / ${AppController.listPageCount} 页`
+                    font.pixelSize: 13
+                    color: sysPalette.windowText
+                    Layout.alignment: Qt.AlignVCenter
+                }
+                ToolButton {
+                    text: "›"
+                    font.pixelSize: 22
+                    Layout.preferredWidth: 44
+                    padding: 0
+                    enabled: AppController.listPage < AppController.listPageCount - 1
+                    opacity: enabled ? 1.0 : 0.35
+                    onClicked: AppController.nextListPage()
+                }
+                Item {
+                    Layout.fillWidth: true
+                }
+                ToolButton {
+                    text: `每页 ${AppController.pageSize} 本`
+                    font.pixelSize: 13
+                    onClicked: pageSizeMenu.open()
+
+                    Menu {
+                        id: pageSizeMenu
+                        MenuItem {
+                            text: "100 本"
+                            checkable: true
+                            checked: AppController.pageSize === 100
+                            onTriggered: AppController.pageSize = 100
+                        }
+                        MenuItem {
+                            text: "50 本"
+                            checkable: true
+                            checked: AppController.pageSize === 50
+                            onTriggered: AppController.pageSize = 50
+                        }
+                        MenuItem {
+                            text: "20 本"
+                            checkable: true
+                            checked: AppController.pageSize === 20
+                            onTriggered: AppController.pageSize = 20
+                        }
+                        MenuSeparator { }
+                        MenuItem {
+                            text: "自定义…"
+                            onTriggered: pageSizeDialog.open()
+                        }
+                    }
+                }
+            }
+        }
+
         // 刷新状态提示
         Rectangle {
             id: refreshIndicator
@@ -637,6 +829,61 @@ Item {
             // 数据到位（或筛后数量变化）才具备还原条件
             function onComicsReloaded() {
                 gridView.scheduleRestore()
+            }
+            // 切换页或切换分页模式，回到顶部
+            function onListPageChanged() {
+                if (AppController.pagedMode) {
+                    gridView.positionViewAtBeginning()
+                }
+            }
+            function onPagedModeChanged() {
+                pagedSwitch.checked = AppController.pagedMode
+                gridView.positionViewAtBeginning()
+            }
+            // 换库后要重新拉这个库的数据。ensureComics 只在 totalComicCount 为 0 时才会拉，
+            // 从有数据的库切到另一个库时会继续显示旧库的列表。
+            function onCurrentLibraryIdChanged() {
+                if (AppController.selectedLibraryId !== -1) {
+                    AppController.updateComicsInFolder()
+                }
+            }
+        }
+    }
+
+    // 每页数量自定义对话框
+    Dialog {
+        id: pageSizeDialog
+        title: "每页漫画数量"
+        modal: true
+        width: Math.min(root.width * 0.8, 320)
+        x: Math.round((root.width - width) / 2)
+        y: Math.round((root.height - height) / 2)
+        standardButtons: Dialog.Ok | Dialog.Cancel
+
+        ColumnLayout {
+            spacing: 8
+            Label {
+                text: "每页显示的本数（1–2000）"
+                font.pixelSize: 12
+                opacity: 0.7
+            }
+            TextField {
+                id: pageSizeField
+                Layout.fillWidth: true
+                inputMethodHints: Qt.ImhDigitsOnly
+                validator: IntValidator { bottom: 1; top: 2000 }
+                onAccepted: pageSizeDialog.accept()
+            }
+        }
+
+        onOpened: {
+            pageSizeField.text = String(AppController.pageSize)
+            pageSizeField.forceActiveFocus()
+        }
+        onAccepted: {
+            const n = parseInt(pageSizeField.text)
+            if (!isNaN(n) && n > 0) {
+                AppController.pageSize = n
             }
         }
     }
