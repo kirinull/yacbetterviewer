@@ -144,16 +144,22 @@ Control {
         }
         Button {
             Layout.fillWidth: true
-            text: AppController.isFavorite(AppController.selectedComicId)
-                  ? "★ 已收藏（点击取消）"
-                  : "☆ 加入收藏"
+            text: {
+                const _dep = AppController.favoriteCount   // 绑定在收藏变化后重算
+                return AppController.isFavorite(AppController.selectedComicId)
+                       ? "★ 已收藏（点击取消）"
+                       : "☆ 加入收藏"
+            }
             onClicked: function() {
                 AppController.toggleFavorite(AppController.selectedComicId)
             }
         }
         Button {
             Layout.fillWidth: true
-            visible: !AppController.isFinished(AppController.selectedComicId)
+            visible: {
+                const _dep = AppController.finishedCount
+                return !AppController.isFinished(AppController.selectedComicId)
+            }
             text: "已看完，归档"
             onClicked: function() {
                 const id = AppController.selectedComicId
@@ -163,10 +169,15 @@ Control {
         }
         Button {
             Layout.fillWidth: true
-            visible: AppController.isFinished(AppController.selectedComicId)
+            visible: {
+                const _dep = AppController.finishedCount
+                return AppController.isFinished(AppController.selectedComicId)
+            }
             text: "移出已看过"
             onClicked: function() {
-                AppController.markFinished(AppController.selectedComicId, false)
+                const id = AppController.selectedComicId
+                AppController.selectedComicId = ""
+                AppController.markFinished(id, false)
             }
         }
         Button {

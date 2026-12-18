@@ -280,9 +280,12 @@ Item {
             }
             Button {
                 Layout.fillWidth: true
-                text: AppController.isFavorite(root.comicId)
-                      ? "★ 已收藏（点击取消）"
-                      : "☆ 加入收藏"
+                text: {
+                    const _dep = AppController.favoriteCount   // 绑定在收藏变化后重算
+                    return AppController.isFavorite(root.comicId)
+                           ? "★ 已收藏（点击取消）"
+                           : "☆ 加入收藏"
+                }
                 onClicked: AppController.toggleFavorite(root.comicId)
             }
                 Button {

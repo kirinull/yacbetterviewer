@@ -474,9 +474,24 @@ void AppController::rebuildRandomRanks(bool forceNewSeed)
 
 void AppController::reshuffleRandom()
 {
+    // 随机洗牌同时要把排序切到随机。之前只换了 seed、不切模式，
+    // 当前是其他排序（比如按社团、按名称）时点了等于没点 —— 列表顺序
+    // 仍然由那个模式决定，表现就是“随机洗牌有时不工作”。
+    const bool modeChanged = (m_sortMode != SortRandom);
+    m_sortMode = SortRandom;
+    m_sortAscending = false;
+    {
+        QSettings settings;
+        settings.setValue(QStringLiteral("sort/mode"), int(m_sortMode));
+        settings.setValue(QStringLiteral("sort/ascending"), m_sortAscending);
+    }
     // 换了一批顺序，同样归零回顶部
     resetListPosition();
     resetListPage();
+    if (modeChanged) {
+        emit sortModeChanged();
+        emit sortAscendingChanged();
+    }
     rebuildRandomRanks(true);
 }
 
@@ -510,10 +525,14 @@ void AppController::markFinished(const QString &comicId, bool finished)
     m_finishedCount = m_finished.size();
     emit finishedCountChanged();
 
-    // 故意不在这里重建列表。
-    // 正在阅读的书被归档后会从 m_comicsModel 里消失，currentComicModelIndex()
-    // 返回无效索引，pageCount 变 0，阅读器直接崩到下面的详情页。
-    // 列表放到关闭阅读器时再刷新。
+    // 正在阅读中不重建列表：被归档的书会从 m_comicsModel 里消失，
+    // currentComicModelIndex() 返回无效索引，pageCount 变 0，阅读器会掉到详情页。
+    // 关闭阅读器时 closeComic() 会 repopulate。
+    // 其他情况（详情页直接点「已看完，归档」、从已看过里「移出」）
+    // 要立刻反映到列表，否则要等到下一次重填才看到变化。
+    if (!m_currentComicOpened) {
+        repopulateComicsModel();
+    }
 }
 
 bool AppController::isFinished(const QString &comicId) const
@@ -550,8 +569,12 @@ void AppController::toggleFavorite(const QString &comicId)
     m_favoriteCount = m_favorites.size();
     emit favoriteCountChanged();
 
-    // 与归档同理：不在阅读中重建列表，避免当前书被抽走后索引失效
-    if (!m_showFavorites) {
+    // 与归档同理：阅读中不重建列表，避免当前书被抽走后索引失效（closeComic 会重填）。
+    // 收藏视图里取消收藏后，该条目会从列表消失、详情索引失效，先把详情关掉。
+    if (!m_currentComicOpened) {
+        if (m_showFavorites && !m_favorites.contains(comicId)) {
+            setProperty("selectedComicId", "");
+        }
         repopulateComicsModel();
     }
 }

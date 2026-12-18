@@ -458,6 +458,8 @@ Item {
                     MenuSeparator { }
                     MenuItem {
                         text: "随机洗牌"
+                        checkable: true
+                        checked: AppController.sortMode === 5
                         onTriggered: AppController.reshuffleRandom()
                     }
                     MenuSeparator { }
