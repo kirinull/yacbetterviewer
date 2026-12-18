@@ -82,6 +82,11 @@ AppController::AppController(QObject *parent)
         // 切到下一本时不要关阅读器，否则会闪一下详情页
         if (!m_switchingComic) {
             setProperty("selectedComicOpened", false);
+            // 进详情页就先把这本在服务端 /remote 打开（服务端打开 cbz 要半秒左右）。
+            // 等用户点「开始阅读」时已经暖好，不用再等那一轮。
+            if (!m_currentComicId.isEmpty()) {
+                schedulePrefetch(m_currentComicId);
+            }
         }
         m_serverProgress = 0;
     });
@@ -154,6 +159,7 @@ void AppController::updateComicsInFolder(QString folderId)
                 m_foldersModel->appendRow(new FolderItem(root, "Root"));
 
                 m_allComics = QJsonArray();
+                m_warmedComicId.clear();   // 重新拉数据后之前的预热作废
 
                 for (const QJsonValue & value : array) {
                     QJsonObject obj = value.toObject();
@@ -232,11 +238,12 @@ void AppController::repopulateComicsModel()
             continue;
         }
 
-        // 作者/社团筛选。按哪个字段筛取决于当前排序模式：
-        // 社团排序下筛社团，其余筛作者。
+        // 作者/社团筛选。按哪一行点进来的决定：filterByAuthor 设 false，
+        // filterByCircle 设 true。之前用 m_sortMode == SortByCircle 猜用哪个字段，
+        // 排序是随机/名称时点社团，会拿作者字段去比社团名，结果 0 条。
         if (!m_authorFilter.isEmpty()) {
-            const QString key = (m_sortMode == SortByCircle) ? extractCircle(name)
-                                                             : extractAuthor(name);
+            const QString key = m_authorFilterIsCircle ? extractCircle(name)
+                                                       : extractAuthor(name);
             if (key != m_authorFilter) {
                 continue;
             }
@@ -696,19 +703,60 @@ void AppController::openComic()
 
     // 服务端要求 X-Request-Id 头，缺失时会直接返回 404（不是 424）。
     // requestFactory 的 commonHeaders 在这里没稳定带到，所以显式补上。
+    // 详情页里已经 /remote 预热过这一本：直接进阅读器，不再等一轮网络往返。
+    if (!m_currentComicId.isEmpty() && m_warmedComicId == m_currentComicId) {
+        setProperty("selectedComicOpened", true);
+        return;
+    }
+    const QString openingId = m_currentComicId;
     QNetworkRequest openReq = apiFactory().createRequest(QString("library/%1/comic/%2/remote")
-                                                         .arg(m_currentLibraryId).arg(m_currentComicId));
+                                                         .arg(m_currentLibraryId).arg(openingId));
     openReq.setRawHeader("X-Request-Id", "114514");
 
     m_restAccessManager->get(openReq,
                             this, [=](QRestReply &reply){
         if (reply.isSuccess()) {
+            m_warmedComicId = openingId;
             setProperty("selectedComicOpened", true);
         } else {
             setProperty("selectedComicOpened", false);
             setProperty("lastErrorMessage", QStringLiteral("打开失败: %1").arg(reply.httpStatus()));
         }
     });
+}
+
+void AppController::prefetchComic(const QString &comicId)
+{
+    QNetworkRequest prefetchReq = apiFactory().createRequest(QString("library/%1/comic/%2/remote")
+                                                             .arg(m_currentLibraryId).arg(comicId));
+    prefetchReq.setRawHeader("X-Request-Id", "114514");
+    m_restAccessManager->get(prefetchReq, this, [this, comicId](QRestReply &reply) {
+        if (reply.isSuccess()) {
+            m_warmedComicId = comicId;
+        }
+    });
+}
+
+// 详情页打开时预热：先让服务端把这一本的 cbz 打开（/remote），
+// 这样点「开始阅读」时就不用再等 openComic 那一轮（实测约 0.5 秒）。
+void AppController::schedulePrefetch(const QString &comicId)
+{
+    if (comicId.isEmpty()) {
+        return;
+    }
+    m_pendingPrefetchComicId = comicId;
+    if (!m_prefetchTimer) {
+        m_prefetchTimer = new QTimer(this);
+        m_prefetchTimer->setSingleShot(true);
+        m_prefetchTimer->setInterval(250);
+        connect(m_prefetchTimer, &QTimer::timeout, this, [this]() {
+            if (!m_pendingPrefetchComicId.isEmpty()
+                    && m_pendingPrefetchComicId != m_warmedComicId) {
+                prefetchComic(m_pendingPrefetchComicId);
+            }
+        });
+    }
+    m_prefetchTimer->start();
 }
 
 void AppController::closeComic()
@@ -949,6 +997,7 @@ void AppController::filterByAuthor(const QString &author)
     if (author.isEmpty()) {
         return;
     }
+    m_authorFilterIsCircle = false;
     m_authorFilter = author;
     emit authorFilterChanged();
     // 作者视图里不叠加“已看过/收藏”这些状态筛选，否则容易只看到空列表
@@ -980,6 +1029,7 @@ void AppController::filterByCircle(const QString &circle)
         return;
     }
     // 复用作者筛选的展示逻辑：按社团名过滤列表
+    m_authorFilterIsCircle = true;
     m_authorFilter = circle;
     emit authorFilterChanged();
     m_showFinished = false;
@@ -997,6 +1047,7 @@ void AppController::clearAuthorFilter()
         return;
     }
     m_authorFilter.clear();
+    m_authorFilterIsCircle = false;
     emit authorFilterChanged();
     resetListPage();
     repopulateComicsModel();

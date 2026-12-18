@@ -41,6 +41,8 @@ public:
     Q_PROPERTY(bool showFavorites MEMBER m_showFavorites NOTIFY showFavoritesChanged FINAL)
     Q_PROPERTY(int favoriteCount MEMBER m_favoriteCount NOTIFY favoriteCountChanged FINAL)
     Q_PROPERTY(QString authorFilter MEMBER m_authorFilter NOTIFY authorFilterChanged FINAL)
+    // 当前 authorFilter 是社团还是作者（真 = 社团）。详情页点的是哪一行就按哪一行筛。
+    Q_PROPERTY(bool authorFilterIsCircle MEMBER m_authorFilterIsCircle NOTIFY authorFilterChanged FINAL)
     Q_PROPERTY(QString currentAuthor READ currentAuthor NOTIFY currentComicIdChanged FINAL)
     Q_PROPERTY(QString currentCircle READ currentCircle NOTIFY currentComicIdChanged FINAL)
     // 列表滚动位置：从详情返回时用来回到原来那一行
@@ -191,6 +193,9 @@ private:
     // 归零列表位置，仅在重新排列（换排序/随机/列数）时调用
     void resetListPosition();
     void resetListPage();
+    // 详情页打开时提前 /remote 打开这本（预热），点「开始阅读」时省掉一轮等待
+    void schedulePrefetch(const QString &comicId);
+    void prefetchComic(const QString &comicId);
     static QString extractAuthor(const QString &fileName);
     static QString extractCircle(const QString &fileName);
 
@@ -223,7 +228,8 @@ private:
     bool m_showFavorites = false;   // 当前是否在“收藏”视图
     int m_favoriteCount = 0;
     QSet<QString> m_favorites;      // 收藏的 comicId 集合（本地标记）
-    QString m_authorFilter;         // 按作者筛选，空表示不筛
+    QString m_authorFilter;         // 按作者/社团筛选，空表示不筛
+    bool m_authorFilterIsCircle = false;  // true 时 authorFilter 是社团名
     double m_gridScrollY = 0;       // 列表滚动位置（像素）
     int m_gridFirstIndex = -1;      // 列表首个可见项索引（比像素可靠）
     int m_columnCount = 2;          // 列表列数
@@ -234,5 +240,8 @@ private:
     int m_progressRevision = 0;     // 进度变更代号，给 QML 绑定用
     QStringList m_history;          // 浏览历史 comicId，最新的在前
     QTimer *m_scrollSaveTimer = nullptr;  // 滚动位置落盘节流
+    QString m_warmedComicId;        // 已经在服务端 /remote 打开过的 comicId
+    QString m_pendingPrefetchComicId;   // 待预热的 comicId（防抖中）
+    QTimer *m_prefetchTimer = nullptr;
     QString m_pageCacheDir;         // 页面图片缓存目录
 };

@@ -77,10 +77,14 @@ Control {
                 font.pixelSize: 13
                 color: "#C4899A"
             }
-            MouseArea {
-                anchors.fill: parent
-                onClicked: function() {
-                    AppController.filterByCircle(AppController.currentCircle)
+            // 用 TapHandler 而不是 anchors.fill 的 MouseArea：RowLayout 里给子项设
+            // anchors 是 undefined behavior（Qt 会报警告，行为也不可靠）。
+            TapHandler {
+                onTapped: {
+                    const circle = AppController.currentCircle
+                    // 延后到本事件处理完再切页：filterByCircle 会把详情页销毁，
+                    // 在自己的事件处理里同步销毁它容易造成崩溃。
+                    Qt.callLater(function() { AppController.filterByCircle(circle) })
                 }
             }
         }
@@ -106,7 +110,12 @@ Control {
                 elide: Text.ElideRight
 
                 TapHandler {
-                    onTapped: AppController.filterByAuthor(AppController.currentAuthor)
+                    onTapped: {
+                        const author = AppController.currentAuthor
+                        // 延后到本事件处理完再切页：filterByAuthor 会把详情页销毁，
+                        // 在 TapHandler 自己的 onTapped 里同步销毁它容易造成崩溃。
+                        Qt.callLater(function() { AppController.filterByAuthor(author) })
+                    }
                 }
             }
             Label {

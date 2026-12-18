@@ -16,6 +16,13 @@ Item {
 
     anchors.fill: parent
 
+    // 阅读器的白幕：铺满整个屏幕的纯白背景，不透明。
+    // 页面图片是异步加载的，加载中或加载失败时不能透出底下的详情页。
+    Rectangle {
+        anchors.fill: parent
+        color: "white"
+    }
+
     // 断点续读：本地进度优先，没有再用服务端记录的 current_page
     function resolveStartPage() {
         if (pageCount <= 0) return 0

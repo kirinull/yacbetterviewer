@@ -511,7 +511,8 @@ Item {
 
                 Label {
                     Layout.fillWidth: true
-                    text: `作者：${AppController.authorFilter}`
+                    text: (AppController.authorFilterIsCircle ? "社团：" : "作者：")
+                          + AppController.authorFilter
                     font.pixelSize: 13
                     color: "#C2185B"
                     elide: Text.ElideRight
@@ -578,22 +579,24 @@ Item {
                     const y = AppController.gridScrollY
 
                     if (idx < 0 && y <= 0) { stop(); return }
-                    if (count <= 0) {
+                    // Timer 自己的作用域里看不到 GridView 的属性，要用 gridView 前缀。
+                    // 之前写 count 直接报 ReferenceError，每次 tick 都失败。
+                    if (gridView.count <= 0) {
                         if (attempts >= 80) stop()
                         return
                     }
 
-                    restoring = true
-                    if (idx > 0 && idx < count) {
+                    gridView.restoring = true
+                    if (idx > 0 && idx < gridView.count) {
                         // 用索引定位：不依赖像素，布局没算完也能定位
-                        positionViewAtIndex(idx, GridView.Beginning)
-                    } else if (y > 0 && contentHeight > height + y) {
-                        contentY = y
+                        gridView.positionViewAtIndex(idx, GridView.Beginning)
+                    } else if (y > 0 && gridView.contentHeight > gridView.height + y) {
+                        gridView.contentY = y
                     }
-                    restoring = false
+                    gridView.restoring = false
 
                     // 再校验一次是否真的到位
-                    const nowIdx = indexAt(1, Math.max(contentY, 0) + 1)
+                    const nowIdx = gridView.indexAt(1, Math.max(gridView.contentY, 0) + 1)
                     if (idx < 0 || (nowIdx >= 0 && Math.abs(nowIdx - idx) <= 1)) {
                         stop()
                         return
@@ -781,6 +784,9 @@ Item {
         // 刷新状态提示
         Rectangle {
             id: refreshIndicator
+            // 它不是 ColumnLayout 的布局项，以 root 为父项浮在底部；
+            // 留在布局里会和 anchors 冲突（Qt 警告 undefined behavior）
+            parent: root
             property bool refreshing: false
             visible: refreshing
             anchors.horizontalCenter: parent.horizontalCenter
