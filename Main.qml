@@ -38,6 +38,8 @@ ApplicationWindow {
     StackLayout {
         anchors.fill: parent
         currentIndex: {
+            if (Novel.view === "reader") return 5
+            if (Novel.view === "shelf") return 4
             if (AppController.connectionState !== AppController.Connected) return 0
             if (AppController.selectedLibraryId === -1) return 1
             if (AppController.selectedComicId === "") return 2
@@ -64,6 +66,16 @@ ApplicationWindow {
                 source: "ComicOverviewPage.qml"
             }
         }
+
+        NovelShelfPage {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+        }
+
+        NovelReaderPage {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+        }
     }
 
     // Android 的返回键与全面屏返回手势都走 closing。
@@ -73,7 +85,11 @@ ApplicationWindow {
 
         close.accepted = false
 
-        if (AppController.selectedComicOpened) {
+        if (Novel.view === "reader") {
+            Novel.closeBook()
+        } else if (Novel.view === "shelf") {
+            Novel.closeShelf()
+        } else if (AppController.selectedComicOpened) {
             AppController.closeComic()
         } else if (AppController.selectedComicId !== "") {
             AppController.selectedComicId = ""

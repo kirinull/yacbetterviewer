@@ -88,6 +88,66 @@ Control {
             }
         }
 
+        // 小说书架入口：独立服务，不经过 YACReader
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: 1
+            color: Theme.outlineVariant
+        }
+
+        ItemDelegate {
+            Layout.fillWidth: true
+            height: Theme.listItemHeight
+            leftPadding: Theme.pagePadding
+            rightPadding: Theme.pagePadding
+            onClicked: Novel.openShelf()
+
+            contentItem: RowLayout {
+                spacing: Theme.spaceM
+
+                Rectangle {
+                    width: Theme.avatarSize
+                    height: Theme.avatarSize
+                    radius: Theme.radiusS
+                    color: Theme.secondaryContainer
+
+                    Label {
+                        anchors.centerIn: parent
+                        text: "书"
+                        font.pixelSize: Theme.fontSizeTitle
+                        font.weight: Font.Medium
+                        color: Theme.onSecondaryContainer
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: "小说书架"
+                        font.pixelSize: Theme.fontSizeBodyLarge
+                        color: Theme.onSurface
+                        elide: Text.ElideRight
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        text: "EPUB / TXT · 独立服务"
+                        font.pixelSize: Theme.fontSizeCaption
+                        color: Theme.onSurfaceVariant
+                        elide: Text.ElideRight
+                    }
+                }
+
+                Label {
+                    text: "›"
+                    font.pixelSize: Theme.fontSizeTitleLarge
+                    color: Theme.onSurfaceVariant
+                }
+            }
+        }
+
         // StackLayout 会提前创建页面，onCompleted 时可能还没连上服务器，
         // 那次请求必然失败且不会重试。改为每次页面可见时确认已加载。
         function ensureLibraries() {

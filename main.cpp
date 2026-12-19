@@ -2,7 +2,9 @@
 #include <QQmlApplicationEngine>
 #include <QQmlNetworkAccessManagerFactory>
 #include <QNetworkAccessManager>
+#include <QNetworkDiskCache>
 #include <QNetworkRequest>
+#include <QStandardPaths>
 
 #include "dataitems/libraryitem.h"
 #include "dataitems/comicitem.h"
@@ -28,7 +30,14 @@ class QmlNetworkAccessManagerFactory : public QQmlNetworkAccessManagerFactory
 public:
     inline QNetworkAccessManager *create(QObject *parent) override
     {
-        return new QmlNetworkAccessManager(parent);
+        auto *manager = new QmlNetworkAccessManager(parent);
+        // 封面和插图走磁盘缓存，避免每次滚动都重新下载
+        auto *cache = new QNetworkDiskCache(manager);
+        cache->setCacheDirectory(QStandardPaths::writableLocation(QStandardPaths::CacheLocation)
+                                 + QStringLiteral("/http"));
+        cache->setMaximumCacheSize(200LL * 1024 * 1024);
+        manager->setCache(cache);
+        return manager;
     }
 };
 

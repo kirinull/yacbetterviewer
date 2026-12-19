@@ -79,6 +79,14 @@ Control {
                 }
             }
 
+            // 小说书架：不依赖漫画服务器，独立入口
+            AppButton {
+                Layout.fillWidth: true
+                variant: "text"
+                text: "打开小说书架"
+                onClicked: Novel.openShelf()
+            }
+
             // 首次使用引导：地址为空时显示
             ColumnLayout {
                 Layout.fillWidth: true

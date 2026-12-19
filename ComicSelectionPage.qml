@@ -87,6 +87,19 @@ Item {
                 onClicked: AppController.selectedLibraryId = -1
             }
 
+            ItemDelegate {
+                Layout.fillWidth: true
+                height: Theme.listItemHeight
+                leftPadding: Theme.pagePadding
+                rightPadding: Theme.pagePadding
+                text: "小说书架"
+                font.pixelSize: Theme.fontSizeBodyLarge
+                onClicked: {
+                    drawer.close()
+                    Novel.openShelf()
+                }
+            }
+
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: 1
