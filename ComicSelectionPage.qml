@@ -622,7 +622,7 @@ Item {
                         color: Theme.favorite
                         font.pixelSize: Theme.fontSizeLabel
                         style: Text.Outline
-                        styleColor: "#99000000"
+                        styleColor: Theme.scrim
                     }
 
                     // 阅读进度角标
@@ -634,7 +634,7 @@ Item {
                         height: progressLabel.implicitHeight + Theme.spaceXs
                         width: progressLabel.implicitWidth + Theme.spaceS
                         radius: Theme.radiusXs
-                        color: "#CC000000"
+                        color: Theme.scrim
 
                         Label {
                             id: progressLabel

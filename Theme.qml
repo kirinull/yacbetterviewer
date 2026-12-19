@@ -74,7 +74,6 @@ QtObject {
     readonly property int buttonHeight: 48
     readonly property int fieldHeight: 56
     readonly property int listItemHeight: 64
-    readonly property int listItemTwoLineHeight: 72
     readonly property int avatarSize: 40
     readonly property int chipHeight: 32
     readonly property int iconButtonSize: 48
