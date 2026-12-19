@@ -37,47 +37,51 @@ Control {
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.appBarHeight
 
-            RowLayout {
-                anchors.fill: parent
+            ToolButton {
+                id: detailBack
+                anchors.left: parent.left
                 anchors.leftMargin: Theme.spaceXs
-                anchors.rightMargin: Theme.spaceXs
-                spacing: 0
-
-                ToolButton {
-                    implicitWidth: Theme.iconButtonSize
-                    implicitHeight: Theme.iconButtonSize
-                    padding: 0
-                    onClicked: Novel.closeDetail()
-                    contentItem: Text {
-                        anchors.centerIn: parent
-                        text: "←"
-                        font.pixelSize: Theme.fontSizeTitleLarge
-                        color: Theme.onSurface
-                    }
-                }
-
-                Label {
-                    Layout.fillWidth: true
-                    text: "详情"
-                    font.pixelSize: Theme.fontSizeTitle
-                    font.weight: Font.Medium
+                anchors.verticalCenter: parent.verticalCenter
+                implicitWidth: Theme.iconButtonSize
+                implicitHeight: Theme.iconButtonSize
+                padding: 0
+                onClicked: Novel.closeDetail()
+                contentItem: Text {
+                    anchors.centerIn: parent
+                    text: "←"
+                    font.pixelSize: Theme.fontSizeTitleLarge
                     color: Theme.onSurface
-                    elide: Text.ElideRight
-                    maximumLineCount: 1
                 }
+            }
 
-                ToolButton {
-                    implicitWidth: Theme.iconButtonSize
-                    implicitHeight: Theme.iconButtonSize
-                    padding: 0
-                    onClicked: Novel.openBookmarks()
-                    contentItem: Text {
-                        anchors.centerIn: parent
-                        text: "书签"
-                        font.pixelSize: Theme.fontSizeLabelSmall
-                        color: Theme.onSurfaceVariant
-                    }
+            ToolButton {
+                id: detailBookmarks
+                anchors.right: parent.right
+                anchors.rightMargin: Theme.spaceXs
+                anchors.verticalCenter: parent.verticalCenter
+                implicitWidth: Theme.iconButtonSize
+                implicitHeight: Theme.iconButtonSize
+                padding: 0
+                onClicked: Novel.openBookmarks()
+                contentItem: Text {
+                    anchors.centerIn: parent
+                    text: "书签"
+                    font.pixelSize: Theme.fontSizeLabelSmall
+                    color: Theme.onSurfaceVariant
                 }
+            }
+
+            Label {
+                anchors.left: detailBack.right
+                anchors.right: detailBookmarks.left
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.leftMargin: Theme.spaceS
+                text: "详情"
+                font.pixelSize: Theme.fontSizeTitle
+                font.weight: Font.Medium
+                color: Theme.onSurface
+                elide: Text.ElideRight
+                maximumLineCount: 1
             }
         }
 
@@ -145,7 +149,7 @@ Control {
                         AppChip {
                             visible: Novel.bookAuthor !== ""
                             Layout.maximumWidth: parent.width
-                            text: Novel.bookAuthor
+                            text: "作者 · " + Novel.bookAuthor
                             selected: false
                             onClicked: {
                                 Novel.authorFilter = Novel.bookAuthor
@@ -156,7 +160,7 @@ Control {
                         AppChip {
                             visible: Novel.bookSeries !== ""
                             Layout.maximumWidth: parent.width
-                            text: Novel.bookSeries
+                            text: "系列 · " + Novel.bookSeries
                             selected: false
                             onClicked: {
                                 Novel.seriesFilter = Novel.bookSeries

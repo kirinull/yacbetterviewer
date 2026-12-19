@@ -957,8 +957,10 @@ class Api:
         for b in idx["books"]:
             if series and b["series"] != series:
                 continue
-            if folder is not None and b.get("folder", "") != folder:
-                continue
+            if folder is not None and folder != "":
+                # 文件夹按前缀匹配：选父目录时把子目录里的书也算进来
+                if not (b.get("folder", "") == folder or b.get("folder", "").startswith(folder + "/")):
+                    continue
             if author and b.get("author", "") != author:
                 continue
             if q and q not in (b["title"] + " " + b["author"] + " " + b["series"]).lower():
@@ -1030,7 +1032,7 @@ class Api:
         for b in idx["books"]:
             counts[b.get("author", "")] = counts.get(b.get("author", ""), 0) + 1
         return [{"name": k, "count": v} for k, v in
-                sorted(counts.items(), key=lambda kv: (-kv[1], natural_key(kv[0])))]
+                sorted(((k, v) for k, v in counts.items() if k), key=lambda kv: (-kv[1], natural_key(kv[0])))]
 
     def chapters(self, bid):
         b = find_book(self.cfg, bid)

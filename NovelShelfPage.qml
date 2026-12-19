@@ -28,6 +28,9 @@ Control {
     // 书架滚动位置（模型重填后用它复位）
     property real savedY: 0
 
+    readonly property bool hasFilter: Novel.folderFilter !== "" || Novel.seriesFilter !== ""
+                                      || Novel.authorFilter !== "" || Novel.filter !== ""
+
     // 换排序 / 换视图 / 改筛选时属新结果集，回到顶部
     Connections {
         target: Novel
@@ -48,13 +51,18 @@ Control {
             parts.push("收藏")
         } else if (inFinished) {
             parts.push("已读完")
-        } else if (Novel.folderFilter !== "") {
-            parts.push(Novel.folderFilter)
-        } else {
-            parts.push("全部")
+        }
+        if (Novel.folderFilter !== "") {
+            parts.push("目录：" + Novel.folderFilter)
+        }
+        if (Novel.seriesFilter !== "") {
+            parts.push("系列：" + Novel.seriesFilter)
         }
         if (Novel.authorFilter !== "") {
             parts.push("作者：" + Novel.authorFilter)
+        }
+        if (parts.length === 1) {
+            parts.push("全部")
         }
         return parts.join(" · ")
     }
@@ -74,97 +82,107 @@ Control {
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.appBarHeight
 
-            RowLayout {
-                anchors.fill: parent
+            ToolButton {
+                id: shelfBack
+                anchors.left: parent.left
                 anchors.leftMargin: Theme.spaceXs
-                anchors.rightMargin: Theme.spaceXs
-                spacing: 0
-
-                ToolButton {
-                    implicitWidth: Theme.iconButtonSize
-                    implicitHeight: Theme.iconButtonSize
-                    padding: 0
-                    onClicked: Novel.closeShelf()
-                    contentItem: Text {
-                        anchors.centerIn: parent
-                        text: "←"
-                        font.pixelSize: Theme.fontSizeTitleLarge
-                        color: Theme.onSurface
-                    }
+                anchors.verticalCenter: parent.verticalCenter
+                implicitWidth: Theme.iconButtonSize
+                implicitHeight: Theme.iconButtonSize
+                padding: 0
+                onClicked: Novel.closeShelf()
+                contentItem: Text {
+                    anchors.centerIn: parent
+                    text: "←"
+                    font.pixelSize: Theme.fontSizeTitleLarge
+                    color: Theme.onSurface
                 }
+            }
 
-                ToolButton {
-                    implicitWidth: Theme.iconButtonSize
-                    implicitHeight: Theme.iconButtonSize
-                    padding: 0
-                    onClicked: shelfDrawer.open()
+            ToolButton {
+                id: shelfMenu
+                anchors.left: shelfBack.right
+                anchors.verticalCenter: parent.verticalCenter
+                implicitWidth: Theme.iconButtonSize
+                implicitHeight: Theme.iconButtonSize
+                padding: 0
+                onClicked: shelfDrawer.open()
 
-                    // 手绘三横线：字体没有 ☰ 字形时会变方框
-                    contentItem: Item {
-                        implicitWidth: 20
-                        implicitHeight: 16
-                        Column {
-                            anchors.centerIn: parent
-                            spacing: 4
-                            Repeater {
-                                model: 3
-                                Rectangle {
-                                    width: 20
-                                    height: 2
-                                    radius: 1
-                                    color: Theme.onSurface
-                                }
+                // 手绘三横线：字体没有 ☰ 字形时会变方框
+                contentItem: Item {
+                    implicitWidth: 20
+                    implicitHeight: 16
+                    Column {
+                        anchors.centerIn: parent
+                        spacing: 4
+                        Repeater {
+                            model: 3
+                            Rectangle {
+                                width: 20
+                                height: 2
+                                radius: 1
+                                color: Theme.onSurface
                             }
                         }
                     }
                 }
+            }
 
-                ColumnLayout {
+            ToolButton {
+                id: shelfSort
+                anchors.right: parent.right
+                anchors.rightMargin: Theme.spaceXs
+                anchors.verticalCenter: parent.verticalCenter
+                implicitWidth: Theme.iconButtonSize
+                implicitHeight: Theme.iconButtonSize
+                padding: 0
+                onClicked: sortMenu.open()
+                contentItem: Text {
+                    anchors.centerIn: parent
+                    text: "排序"
+                    font.pixelSize: Theme.fontSizeLabelSmall
+                    color: Theme.onSurfaceVariant
+                }
+            }
+
+            ToolButton {
+                id: shelfBookmarks
+                anchors.right: shelfSort.left
+                anchors.verticalCenter: parent.verticalCenter
+                implicitWidth: Theme.iconButtonSize
+                implicitHeight: Theme.iconButtonSize
+                padding: 0
+                onClicked: Novel.openBookmarks()
+                contentItem: Text {
+                    anchors.centerIn: parent
+                    text: "书签"
+                    font.pixelSize: Theme.fontSizeLabelSmall
+                    color: Theme.onSurfaceVariant
+                }
+            }
+
+            ColumnLayout {
+                anchors.left: shelfMenu.right
+                anchors.right: shelfBookmarks.left
+                anchors.leftMargin: Theme.spaceXs
+                anchors.rightMargin: Theme.spaceXs
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 0
+
+                Label {
                     Layout.fillWidth: true
-                    Layout.leftMargin: Theme.spaceXs
-                    spacing: 0
-
-                    Label {
-                        Layout.fillWidth: true
-                        text: "小说"
-                        font.pixelSize: Theme.fontSizeTitleLarge
-                        font.weight: Font.Medium
-                        color: Theme.onSurface
-                        elide: Text.ElideRight
-                    }
-                    Label {
-                        Layout.fillWidth: true
-                        text: page.subtitle()
-                        font.pixelSize: Theme.fontSizeLabelSmall
-                        color: Theme.onSurfaceVariant
-                        elide: Text.ElideRight
-                    }
+                    text: "小说"
+                    font.pixelSize: Theme.fontSizeTitleLarge
+                    font.weight: Font.Medium
+                    color: Theme.onSurface
+                    elide: Text.ElideRight
                 }
-
-                ToolButton {
-                    implicitWidth: Theme.iconButtonSize
-                    implicitHeight: Theme.iconButtonSize
-                    padding: 0
-                    onClicked: Novel.openBookmarks()
-                    contentItem: Text {
-                        anchors.centerIn: parent
-                        text: "书签"
-                        font.pixelSize: Theme.fontSizeLabelSmall
-                        color: Theme.onSurfaceVariant
-                    }
-                }
-
-                ToolButton {
-                    implicitWidth: Theme.iconButtonSize
-                    implicitHeight: Theme.iconButtonSize
-                    padding: 0
-                    onClicked: sortMenu.open()
-                    contentItem: Text {
-                        anchors.centerIn: parent
-                        text: "排序"
-                        font.pixelSize: Theme.fontSizeLabelSmall
-                        color: Theme.onSurfaceVariant
-                    }
+                Label {
+                    Layout.fillWidth: true
+                    text: page.subtitle()
+                    font.pixelSize: Theme.fontSizeLabelSmall
+                    color: Theme.onSurfaceVariant
+                    elide: Text.ElideRight
                 }
             }
         }
@@ -261,7 +279,7 @@ Control {
             boundsBehavior: Flickable.StopAtBounds
 
             model: [
-                { key: "all", label: "全部 " + Novel.totalCount },
+                { key: "all", label: page.hasFilter ? "全部" : "全部 " + Novel.totalCount },
                 { key: "favorites", label: "收藏 " + Novel.favoriteCount },
                 { key: "finished", label: "已读完 " + Novel.finishedCount }
             ]
@@ -274,20 +292,26 @@ Control {
             }
         }
 
-        // 当前生效的作者 / 目录筛选，可一键清除
+        // 当前生效的目录 / 系列 / 作者筛选，可一键清除
         RowLayout {
             Layout.fillWidth: true
             Layout.leftMargin: Theme.pagePadding
             Layout.rightMargin: Theme.pagePadding
             Layout.bottomMargin: Theme.spaceS
             spacing: Theme.spaceS
-            visible: Novel.authorFilter !== "" || Novel.folderFilter !== ""
+            visible: page.hasFilter
 
             AppChip {
                 visible: Novel.folderFilter !== ""
                 text: "目录：" + Novel.folderFilter + "  ×"
                 selected: true
                 onClicked: Novel.folderFilter = ""
+            }
+            AppChip {
+                visible: Novel.seriesFilter !== ""
+                text: "系列：" + Novel.seriesFilter + "  ×"
+                selected: true
+                onClicked: Novel.seriesFilter = ""
             }
             AppChip {
                 visible: Novel.authorFilter !== ""
@@ -390,7 +414,7 @@ Control {
                             anchors.right: parent.right
                             anchors.bottom: parent.bottom
                             anchors.margins: Theme.spaceXs
-                            visible: model.finished || model.percent > 0
+                            visible: model.finished || model.percent >= 0.005
                             height: percentLabel.implicitHeight + Theme.spaceXs
                             width: percentLabel.implicitWidth + Theme.spaceS
                             radius: Theme.radiusXs

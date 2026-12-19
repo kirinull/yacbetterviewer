@@ -51,6 +51,7 @@ QVariant NovelListModel::data(const QModelIndex &index, int role) const
     case FormatRole: return row.value(QStringLiteral("format"));
     case FavoriteRole: return row.value(QStringLiteral("favorite"));
     case FinishedRole: return row.value(QStringLiteral("finished"));
+    case DepthRole: return row.value(QStringLiteral("depth"));
     default: return {};
     }
 }
@@ -70,6 +71,7 @@ QHash<int, QByteArray> NovelListModel::roleNames() const
         { FormatRole, "format" },
         { FavoriteRole, "favorite" },
         { FinishedRole, "finished" },
+        { DepthRole, "depth" },
     };
 }
 
@@ -250,9 +252,8 @@ void NovelController::setSeriesFilter(const QString &s)
     }
     m_seriesFilter = s;
     emit seriesFilterChanged();
-    if (m_view == QStringLiteral("shelf")) {
-        refresh();
-    }
+    // 筛选可能从详情页 chip 触发，不限定当前视图
+    refresh();
 }
 
 void NovelController::setFolderFilter(const QString &f)
@@ -262,9 +263,7 @@ void NovelController::setFolderFilter(const QString &f)
     }
     m_folderFilter = f;
     emit folderFilterChanged();
-    if (m_view == QStringLiteral("shelf")) {
-        refresh();
-    }
+    refresh();
 }
 
 void NovelController::setAuthorFilter(const QString &a)
@@ -273,10 +272,10 @@ void NovelController::setAuthorFilter(const QString &a)
         return;
     }
     m_authorFilter = a;
+    qWarning("novel authorFilter=%s view=%s", qPrintable(a), qPrintable(m_view));
     emit authorFilterChanged();
-    if (m_view == QStringLiteral("shelf")) {
-        refresh();
-    }
+    // 详情页点作者 chip 时视图还是 detail，这里必须照样重新拉取书架
+    refresh();
 }
 
 void NovelController::setSort(const QString &s)
@@ -338,6 +337,7 @@ void NovelController::refresh()
     }
     query.addQueryItem(QStringLiteral("sort"), m_sort);
     QString path = QStringLiteral("/api/books");
+    qWarning("novel refresh filter=%s author=%s", qPrintable(m_filter), qPrintable(m_authorFilter));
     if (!query.isEmpty()) {
         path += QLatin1Char('?');
         path += query.toString(QUrl::FullyEncoded);

@@ -34,6 +34,7 @@ public:
         FormatRole,
         FavoriteRole,
         FinishedRole,
+        DepthRole,
     };
 
     explicit NovelListModel(QObject *parent = nullptr);
