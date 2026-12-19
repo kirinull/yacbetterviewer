@@ -38,6 +38,8 @@ ApplicationWindow {
     StackLayout {
         anchors.fill: parent
         currentIndex: {
+            if (Novel.view === "bookmarks") return 7
+            if (Novel.view === "detail") return 6
             if (Novel.view === "reader") return 5
             if (Novel.view === "shelf") return 4
             if (AppController.connectionState !== AppController.Connected) return 0
@@ -76,6 +78,43 @@ ApplicationWindow {
             Layout.fillWidth: true
             Layout.fillHeight: true
         }
+
+        NovelOverviewPage {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+        }
+
+        NovelBookmarksPage {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+        }
+    }
+
+    // 全局 Snackbar：收藏 / 已读完 / 书签等操作的即时反馈
+    // 文案由 NovelController 在动作完成后给出，这里只管展示与自动消失
+    Rectangle {
+        id: snackbar
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: Theme.spaceXl
+        width: Math.min(parent.width - Theme.pagePadding * 2, 420)
+        height: Math.max(Theme.touchTarget, snackLabel.implicitHeight + Theme.spaceM * 2)
+        radius: Theme.radiusS
+        color: Theme.inverseSurface
+        visible: opacity > 0
+        opacity: Novel.toast !== "" ? 1.0 : 0.0
+        Behavior on opacity { NumberAnimation { duration: Theme.durationMedium } }
+
+        Label {
+            id: snackLabel
+            anchors.centerIn: parent
+            width: parent.width - Theme.spaceL * 2
+            text: Novel.toast
+            color: Theme.inverseOnSurface
+            font.pixelSize: Theme.fontSizeLabel
+            elide: Text.ElideRight
+            horizontalAlignment: Text.AlignLeft
+        }
     }
 
     // Android 的返回键与全面屏返回手势都走 closing。
@@ -85,7 +124,11 @@ ApplicationWindow {
 
         close.accepted = false
 
-        if (Novel.view === "reader") {
+        if (Novel.view === "bookmarks") {
+            Novel.closeBookmarks()
+        } else if (Novel.view === "detail") {
+            Novel.closeDetail()
+        } else if (Novel.view === "reader") {
             Novel.closeBook()
         } else if (Novel.view === "shelf") {
             Novel.closeShelf()

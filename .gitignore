@@ -15,3 +15,8 @@ local.properties
 
 # 删除服务的真实 token，不进仓库
 delete-service/config.json
+
+# Python 与签名中间件
+__pycache__/
+*.idsig
+

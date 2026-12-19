@@ -1,5 +1,6 @@
 #include "appcontroller.h"
 #include "coverimageprovider.h"
+#include "synccontroller.h"
 
 #include "dataitems/comicitem.h"
 #include "dataitems/folderitem.h"
@@ -95,6 +96,126 @@ AppController::AppController(QObject *parent)
         }
         m_serverProgress = 0;
     });
+
+    setupSync();
+}
+
+void AppController::setupSync()
+{
+    SyncController *sync = SyncController::instance();
+
+    connect(this, &AppController::syncProgressChanged, sync,
+            [sync](const QString &key, int page, int total) {
+        QVariantMap v;
+        v.insert(QStringLiteral("page"), page);
+        v.insert(QStringLiteral("total"), total);
+        v.insert(QStringLiteral("percent"), total > 0 ? double(page) / double(total) : 0.0);
+        sync->pushField(key, QStringLiteral("progress"), v);
+    });
+    connect(this, &AppController::syncFlagChanged, sync,
+            [sync](const QString &key, const QString &field, bool value) {
+        QVariantMap v;
+        v.insert(QStringLiteral("value"), value);
+        sync->pushField(key, field, v);
+    });
+    connect(this, &AppController::syncHistoryChanged, sync, [sync](const QString &key) {
+        QVariantMap v;
+        v.insert(QStringLiteral("opened"), QDateTime::currentMSecsSinceEpoch());
+        sync->pushField(key, QStringLiteral("history"), v);
+    });
+
+    connect(sync, &SyncController::progressReceived, this,
+            [this](const QString &key, const QVariantMap &value) {
+        if (key.startsWith(QStringLiteral("comic:"))) {
+            applyRemoteProgress(key, value);
+        }
+    });
+    connect(sync, &SyncController::flagReceived, this,
+            [this](const QString &key, const QString &field, bool value, qint64) {
+        if (key.startsWith(QStringLiteral("comic:"))) {
+            applyRemoteFlag(key, field, value);
+        }
+    });
+    connect(sync, &SyncController::historyReceived, this,
+            [this](const QString &key, qint64) {
+        if (key.startsWith(QStringLiteral("comic:"))) {
+            applyRemoteHistory(key);
+        }
+    });
+}
+
+QString AppController::comicSyncKey(const QString &comicId) const
+{
+    return QStringLiteral("comic:%1:%2").arg(m_currentLibraryId).arg(comicId);
+}
+
+void AppController::applyRemoteProgress(const QString &key, const QVariantMap &value)
+{
+    const QString comicId = key.section(QLatin1Char(':'), 2);
+    const int page = value.value(QStringLiteral("page")).toInt();
+    if (comicId.isEmpty() || page <= 0) {
+        return;
+    }
+    m_progressCache.insert(comicId, page);
+    QSettings().setValue(QStringLiteral("progress/%1").arg(comicId), page);
+    ++m_progressRevision;
+    emit progressChanged();
+    for (int i = 0; i < m_comicsModel->rowCount(); ++i) {
+        const QModelIndex idx = m_comicsModel->index(i, 0);
+        if (m_comicsModel->data(idx, ComicItem::IdRole).toString() == comicId) {
+            m_comicsModel->setData(idx, page, ComicItem::CurrentPageRole);
+            break;
+        }
+    }
+}
+
+void AppController::applyRemoteFlag(const QString &key, const QString &field, bool value)
+{
+    const QString comicId = key.section(QLatin1Char(':'), 2);
+    if (comicId.isEmpty()) {
+        return;
+    }
+    QSettings settings;
+    if (field == QStringLiteral("favorite")) {
+        if (value) {
+            m_favorites.insert(comicId);
+        } else {
+            m_favorites.remove(comicId);
+        }
+        settings.setValue(QStringLiteral("favorites"), QStringList(m_favorites.values()));
+        m_favoriteCount = m_favorites.size();
+        emit favoriteCountChanged();
+    } else if (field == QStringLiteral("finished")) {
+        if (value) {
+            m_finished.insert(comicId);
+        } else {
+            m_finished.remove(comicId);
+        }
+        settings.setValue(QStringLiteral("finished"), QStringList(m_finished.values()));
+        m_finishedCount = m_finished.size();
+        emit finishedCountChanged();
+    } else {
+        return;
+    }
+    if (!m_currentComicOpened) {
+        repopulateComicsModel();
+        emit comicsReloaded();
+    }
+}
+
+void AppController::applyRemoteHistory(const QString &key)
+{
+    const QString comicId = key.section(QLatin1Char(':'), 2);
+    if (comicId.isEmpty()) {
+        return;
+    }
+    m_history.removeAll(comicId);
+    m_history.prepend(comicId);
+    while (m_history.size() > 100) {
+        m_history.removeLast();
+    }
+    QSettings().setValue(QStringLiteral("history"), m_history);
+    emit historyChanged();
 }
 
 QString AppController::defaultServerUrl() const
@@ -561,6 +682,7 @@ void AppController::markFinished(const QString &comicId, bool finished)
 
     m_finishedCount = m_finished.size();
     emit finishedCountChanged();
+    emit syncFlagChanged(comicSyncKey(comicId), QStringLiteral("finished"), finished);
 
     // 正在阅读中不重建列表：被归档的书会从 m_comicsModel 里消失，
     // currentComicModelIndex() 返回无效索引，pageCount 变 0，阅读器会掉到详情页。
@@ -605,6 +727,8 @@ void AppController::toggleFavorite(const QString &comicId)
 
     m_favoriteCount = m_favorites.size();
     emit favoriteCountChanged();
+    emit syncFlagChanged(comicSyncKey(comicId), QStringLiteral("favorite"),
+                         m_favorites.contains(comicId));
 
     // 与归档同理：阅读中不重建列表，避免当前书被抽走后索引失效（closeComic 会重填）。
     // 收藏视图里取消收藏后，该条目会从列表消失、详情索引失效，先把详情关掉。
@@ -729,6 +853,7 @@ void AppController::openComic()
         QSettings settings;
         settings.setValue(QStringLiteral("history"), m_history);
         emit historyChanged();
+        emit syncHistoryChanged(comicSyncKey(m_currentComicId));
     }
 
     // 服务端要求 X-Request-Id 头，缺失时会直接返回 404（不是 424）。
@@ -822,13 +947,16 @@ void AppController::saveProgress(const QString &comicId, int page)
     emit progressChanged();
 
     // 列表里的进度角标立刻跟着变，不用等下次 repopulate
+    int total = 0;
     for (int i = 0; i < m_comicsModel->rowCount(); ++i) {
         const QModelIndex idx = m_comicsModel->index(i, 0);
         if (m_comicsModel->data(idx, ComicItem::IdRole).toString() == comicId) {
+            total = m_comicsModel->data(idx, ComicItem::PageCountRole).toInt();
             m_comicsModel->setData(idx, page, ComicItem::CurrentPageRole);
             break;
         }
     }
+    emit syncProgressChanged(comicSyncKey(comicId), page, total);
 }
 
 int AppController::serverProgress() const

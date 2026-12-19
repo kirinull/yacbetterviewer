@@ -150,6 +150,12 @@ public:
     Q_INVOKABLE void saveProgress(const QString &comicId, int page);
     Q_INVOKABLE int serverProgress() const;
 
+    // 跨设备同步：本地变更加入队列 / 收到远端后回写模型
+    QString comicSyncKey(const QString &comicId) const;
+    Q_INVOKABLE void applyRemoteProgress(const QString &key, const QVariantMap &value);
+    Q_INVOKABLE void applyRemoteFlag(const QString &key, const QString &field, bool value);
+    Q_INVOKABLE void applyRemoteHistory(const QString &key);
+
 signals:
     void librariesLoaded(int count);
     void connectionStateChanged(ConnectionState newState);
@@ -178,6 +184,11 @@ signals:
     void historyChanged();
     void comicsReloaded();
 
+    // 同步层监听：携带服务器 key，字段变化后立刻推给 SyncController
+    void syncProgressChanged(const QString &key, int page, int total);
+    void syncFlagChanged(const QString &key, const QString &field, bool value);
+    void syncHistoryChanged(const QString &key);
+
 private:
     QNetworkRequestFactory apiFactory() const;
 
@@ -189,6 +200,7 @@ public:
 
 private:
     void repopulateComicsModel();
+    void setupSync();
     void rebuildRandomRanks(bool forceNewSeed);
     // 归零列表位置，仅在重新排列（换排序/随机/列数）时调用
     void resetListPosition();

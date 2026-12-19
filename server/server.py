@@ -40,7 +40,7 @@ from html.parser import HTMLParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs, unquote
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_CONFIG = {
     "root": r"C:\Users\29267\Documents\light_books4",
@@ -62,6 +62,12 @@ BLOCK_TAGS = {"p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "li", "blockquote"
 HEADING_TAGS = {"h1", "h2", "h3"}
 SKIP_TAGS = {"script", "style", "head", "rt", "rp"}
 
+JUNK_CHAPTER_RE = re.compile(
+    r"^(标题|目录|目次|封面|封底|制作信息|制作说明|版权|版权页|contents|cover|titlepage|nav|toc|"
+    r"image[-_ ].*|.*\.(x?html?|jpg|jpeg|png|gif))$",
+    re.I,
+)
+
 _lock = threading.RLock()
 _index = None          # dict: root, generated, books(list)
 _meta_cache = {}       # path -> (sig, meta)
@@ -69,12 +75,18 @@ _chapter_cache = {}    # path -> (sig, chapters)
 _block_cache = {}      # (path, idx) -> blocks (小 LRU)
 _progress = {}
 _progress_dirty = False
+_sync = {}
+_sync_loaded = False
 
 
 # --------------------------- 基础工具 ---------------------------
 
 def now() -> float:
     return time.time()
+
+
+def now_ms() -> int:
+    return int(now() * 1000)
 
 
 def log(*args):
@@ -287,6 +299,7 @@ class EpubBook:
             "publisher": html.unescape(publisher),
             "description": html.unescape(description[:500]),
             "cover": cover,
+            "chapters": len(self.spine),
         }
 
     def _cover_href(self, md) -> str:
@@ -352,7 +365,10 @@ class EpubBook:
                 title = next((b["x"] for b in blocks if b["t"] == "h"), "")
             if not title:
                 title = self._chapter_title(href)
-            out.append({"href": href, "title": title or posixpath.basename(href), "index": len(out)})
+            title = title or posixpath.basename(href)
+            if is_junk_chapter(title):
+                continue
+            out.append({"href": href, "title": title, "index": len(out)})
         return out
 
     def _chapter_title(self, href: str) -> str:
@@ -478,32 +494,52 @@ def build_index(cfg: dict) -> dict:
                     continue
                 path = os.path.join(dirpath, fn)
                 rel = os.path.relpath(path, root)
-                series = rel.split(os.sep)[0] if os.sep in rel else ""
-                if series == rel:
-                    series = ""
+                parts = rel.split(os.sep)
+                series = parts[0] if len(parts) > 1 else ""
+                folder = "/".join(parts[:-1])
                 entry = {"id": book_id(rel), "path": path, "rel": rel, "series": series,
+                         "folder": folder,
                          "format": low.rsplit(".", 1)[-1], "size": os.path.getsize(path),
                          "mtime": int(os.path.getmtime(path))}
                 if low.endswith(".epub"):
                     try:
                         meta = book_meta(path)
-                        entry.update(title=meta["title"], author=meta["author"], cover=bool(meta["cover"]))
+                        entry.update(title=meta["title"], author=meta["author"], cover=bool(meta["cover"]),
+                                     chapters=int(meta.get("chapters") or 0))
                     except Exception as exc:
-                        entry.update(title=os.path.splitext(fn)[0], author="", cover=False)
+                        entry.update(title=os.path.splitext(fn)[0], author="", cover=False, chapters=0)
                         log("EPUB 解析失败：", rel, exc)
                 else:
-                    entry.update(title=os.path.splitext(fn)[0], author="", cover=False)
+                    try:
+                        chapters = len(txt_chapters(path))
+                    except Exception:
+                        chapters = 0
+                    entry.update(title=os.path.splitext(fn)[0], author="", cover=False, chapters=chapters)
+                if not entry.get("author"):
+                    entry["author"] = ""
                 if not entry.get("title"):
                     entry["title"] = os.path.splitext(fn)[0]
                 books.append(entry)
     books.sort(key=lambda b: (b["series"].lower(), natural_key(b["title"])))
-    idx = {"root": root, "warning": warning, "generated": int(now()), "books": books}
+    idx = {"schema": 2, "root": root, "warning": warning, "generated": int(now()), "books": books}
     write_json(cache_path("index.json"), idx)
     return idx
 
 
 def natural_key(s: str):
     return [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", s or "")]
+
+
+def is_junk_chapter(title: str) -> bool:
+    """EPUB 的 spine 里常混着封面、目录、制作信息、纯图片页，
+    它们不是正文章节，扫目录时会被误当成章。"""
+    t = (title or "").strip().lower()
+    if not t:
+        return False
+    if JUNK_CHAPTER_RE.match(t):
+        return True
+    # 没有任何汉字/假名/字母的标题（纯数字、符号）也当脏数据
+    return not re.search(r"[0-9a-z\u3040-\u30ff\u4e00-\u9fff]", t)
 
 
 def book_meta(path: str) -> dict:
@@ -515,7 +551,7 @@ def book_meta(path: str) -> dict:
     with _lock:
         disk = read_json(cache_file, {})
         old = disk.get(path)
-    if old and old.get("sig") == sig:
+    if old and old.get("sig") == sig and "chapters" in (old.get("meta") or {}):
         _meta_cache[path] = (sig, old["meta"])
         return old["meta"]
     book = EpubBook(path)
@@ -537,7 +573,7 @@ def get_index(cfg: dict) -> dict:
         if _index is None:
             cached = read_json(cache_path("index.json"), None)
             root, _ = resolve_root(cfg)
-            if cached and cached.get("root") == root and cached.get("books"):
+            if cached and cached.get("root") == root and cached.get("schema") == 2 and cached.get("books"):
                 _index = cached
             else:
                 _index = build_index(cfg)
@@ -558,7 +594,7 @@ def book_chapters(cfg: dict, b: dict) -> list:
     if hit and hit[0] == sig:
         return hit[1]
     cached = read_json(cache_file, None)
-    if cached and cached.get("sig") == sig:
+    if cached and cached.get("sig") == sig and cached.get("v") == 2:
         _chapter_cache[b["path"]] = (sig, cached["chapters"])
         return cached["chapters"]
     if b["format"] == "epub":
@@ -569,7 +605,7 @@ def book_chapters(cfg: dict, b: dict) -> list:
         for ch in chapters:
             ch.pop("content", None)
     _chapter_cache[b["path"]] = (sig, chapters)
-    write_json(cache_file, {"sig": sig, "chapters": chapters})
+    write_json(cache_file, {"sig": sig, "v": 2, "chapters": chapters})
     return chapters
 
 
@@ -602,21 +638,263 @@ EpubBook.__enter__ = lambda self: self
 EpubBook.__exit__ = lambda self, *a: self.z.close()
 
 
-# --------------------------- 进度存储 ---------------------------
+# --------------------------- 用户数据 / 跨设备同步 ---------------------------
 
 def progress_file() -> str:
     return os.path.join(BASE_DIR, "cache", "progress.json")
 
 
-def load_progress():
+def sync_file() -> str:
+    return os.path.join(BASE_DIR, "cache", "sync.json")
+
+
+def _newer(inc: dict, cur: dict | None) -> bool:
+    if not cur:
+        return True
+    iu, cu = int(inc.get("updated", 0)), int(cur.get("updated", 0))
+    if iu != cu:
+        return iu > cu
+    return str(inc.get("device", "")) > str(cur.get("device", ""))
+
+
+def _clamp_updated(value, server_now: int) -> int:
+    try:
+        v = int(value)
+    except (TypeError, ValueError):
+        v = server_now
+    return max(0, min(v, server_now + 300_000))
+
+
+def _migrate_sync(data: dict) -> dict:
+    """旧数据是秒级时间戳，统一升级到毫秒，避免同一秒内后写被旧值顶回去。"""
+    if int(data.get("schema", 1)) >= 2:
+        return data
+
+    def conv(obj):
+        if not isinstance(obj, dict):
+            return
+        for key in ("updated", "created"):
+            v = obj.get(key)
+            if isinstance(v, (int, float)) and 0 < v < 10**11:
+                obj[key] = int(v * 1000)
+
+    for item in data.get("items", {}).values():
+        for field in ("progress", "favorite", "finished", "history"):
+            conv(item.get(field))
+        for b in (item.get("bookmarks") or {}).values():
+            conv(b)
+        conv(item)
+        if "serverUpdated" not in item:
+            item["serverUpdated"] = int(item.get("updated", 0))
+    st = data.get("serverTime", 0)
+    if isinstance(st, (int, float)) and 0 < st < 10**11:
+        data["serverTime"] = int(st * 1000)
+    data["schema"] = 2
+    return data
+
+
+def _merge_field(cur: dict | None, inc: dict, device: str, server_now: int) -> dict:
+    inc = dict(inc)
+    inc["updated"] = _clamp_updated(inc.get("updated", server_now), server_now)
+    inc["device"] = inc.get("device") or device
+    if cur is None or _newer(inc, cur):
+        return inc
+    return cur
+
+
+def _item_key_parts(key: str):
+    parts = key.split(":")
+    if len(parts) >= 3 and parts[0] == "comic":
+        return "comic", parts[2], parts[1]
+    if len(parts) >= 2:
+        return parts[0], parts[1], ""
+    return "", "", ""
+
+
+def _merge_item(key: str, inc: dict, device: str, server_now: int) -> dict:
+    module, item_id, library_id = _item_key_parts(key)
+    item = _sync["items"].get(key)
+    if item is None:
+        item = {"module": module, "itemId": item_id, "libraryId": library_id, "bookmarks": {}}
+    for field in ("progress", "favorite", "finished", "history"):
+        if field in inc and isinstance(inc[field], dict):
+            item[field] = _merge_field(item.get(field), inc[field], device, server_now)
+    for b in inc.get("bookmarks", []) or []:
+        bid = str(b.get("id", ""))
+        if not bid:
+            continue
+        cur = item["bookmarks"].get(bid)
+        b = dict(b)
+        b["updated"] = _clamp_updated(b.get("updated", server_now), server_now)
+        b["device"] = b.get("device") or device
+        b["deleted"] = bool(b.get("deleted", False))
+        if cur is None or _newer(b, cur):
+            item["bookmarks"][bid] = b
+    stamps = [int(item[f].get("updated", 0)) for f in ("progress", "favorite", "finished", "history") if item.get(f)]
+    stamps += [int(b.get("updated", 0)) for b in item["bookmarks"].values()]
+    item["updated"] = max(stamps) if stamps else int(server_now)
+    item["serverUpdated"] = int(server_now)
+    _sync["items"][key] = item
+    return item
+
+
+def refresh_progress_cache():
     global _progress
-    if not _progress:
-        _progress = read_json(progress_file(), {})
+    _progress = {}
+    for key, item in _sync.get("items", {}).items():
+        if item.get("module") != "novel":
+            continue
+        p = item.get("progress") or {}
+        if not p:
+            continue
+        _progress[item["itemId"]] = {
+            "chapter": int(p.get("chapter", 0)),
+            "block": int(p.get("block", 0)),
+            "offset": int(p.get("offset", 0)),
+            "percent": float(p.get("percent", 0)),
+            "updated": int(p.get("updated", 0)),
+        }
+
+
+def load_sync():
+    global _sync, _sync_loaded
+    if _sync_loaded:
+        return
+    data = read_json(sync_file(), None)
+    if not isinstance(data, dict) or "items" not in data:
+        data = {"schema": 2, "serverTime": now_ms(), "items": {}}
+        old = read_json(progress_file(), {})
+        if isinstance(old, dict):
+            for bid, p in old.items():
+                data["items"][f"novel:{bid}"] = {
+                    "module": "novel", "itemId": bid, "libraryId": "", "bookmarks": {},
+                    "progress": {
+                        "chapter": int(p.get("chapter", 0)), "block": int(p.get("block", 0)),
+                        "offset": int(p.get("offset", 0)), "percent": float(p.get("percent", 0)),
+                        "updated": int(float(p.get("updated", 0)) * 1000), "device": "legacy",
+                    },
+                    "updated": int(float(p.get("updated", 0)) * 1000),
+                }
+        write_json(sync_file(), data)
+    else:
+        data = _migrate_sync(data)
+    _sync = data
+    for item in _sync.get("items", {}).values():
+        if "serverUpdated" not in item:
+            item["serverUpdated"] = int(item.get("updated", 0))
+    _sync_loaded = True
+    refresh_progress_cache()
+
+
+def save_sync():
+    with _lock:
+        _sync["serverTime"] = now_ms()
+        write_json(sync_file(), _sync)
+
+
+def load_progress():
+    load_sync()
+    refresh_progress_cache()
 
 
 def save_progress():
-    with _lock:
-        write_json(progress_file(), _progress)
+    save_sync()
+
+
+def sync_state(since: int = 0, modules: list | None = None) -> dict:
+    load_sync()
+    server_now = now_ms()
+    items = []
+    for item in _sync["items"].values():
+        if modules and item.get("module") not in modules:
+            continue
+        if int(item.get("serverUpdated", item.get("updated", 0))) <= since:
+            continue
+        out = json.loads(json.dumps(item))
+        out["key"] = (f"comic:{item.get('libraryId')}:{item['itemId']}"
+                      if item.get("module") == "comic" else f"novel:{item['itemId']}")
+        out["bookmarks"] = [dict(b, id=bid) for bid, b in item.get("bookmarks", {}).items()]
+        items.append(out)
+    items.sort(key=lambda x: int(x.get("serverUpdated", 0)))
+    max_updated = max((int(i.get("serverUpdated", i.get("updated", 0))) for i in _sync["items"].values()), default=0)
+    return {"serverTime": server_now, "maxUpdated": max_updated, "items": items}
+
+
+def sync_put(body: dict) -> dict:
+    load_sync()
+    server_now = now_ms()
+    device = str(body.get("deviceId", ""))[:64] or "unknown"
+    merged = []
+    for inc in body.get("items", []) or []:
+        key = str(inc.get("key", ""))
+        if not key or key.count(":") < 1:
+            continue
+        merged.append(_merge_item(key, inc, device, server_now))
+    _sync["serverTime"] = server_now
+    save_sync()
+    refresh_progress_cache()
+    out = []
+    for item in merged:
+        copy = json.loads(json.dumps(item))
+        copy["bookmarks"] = [dict(b, id=bid) for bid, b in item.get("bookmarks", {}).items()]
+        copy["key"] = (f"comic:{item.get('libraryId')}:{item['itemId']}"
+                       if item.get("module") == "comic" else f"novel:{item['itemId']}")
+        out.append(copy)
+    return {"ok": True, "serverTime": server_now, "items": out}
+
+
+def sync_bookmarks(module: str = "novel", book_id: str = "") -> list:
+    load_sync()
+    out = []
+    for item in _sync["items"].values():
+        if item.get("module") != module:
+            continue
+        if book_id and item.get("itemId") != book_id:
+            continue
+        for bid, b in item.get("bookmarks", {}).items():
+            if b.get("deleted"):
+                continue
+            out.append({"bookId": item["itemId"], "id": bid, **b})
+    out.sort(key=lambda x: -int(x.get("updated", 0)))
+    return out
+
+
+def sync_delete_bookmark(bookmark_id: str, module: str = "novel", book_id: str = "", device: str = ""):
+    load_sync()
+    server_now = now_ms()
+    for key, item in _sync["items"].items():
+        if item.get("module") != module:
+            continue
+        if book_id and item.get("itemId") != book_id:
+            continue
+        b = item.get("bookmarks", {}).get(bookmark_id)
+        if b is None:
+            continue
+        b = dict(b)
+        b["deleted"] = True
+        b["updated"] = server_now
+        b["device"] = device or b.get("device", "")
+        item["bookmarks"][bookmark_id] = b
+        item["updated"] = max(int(item.get("updated", 0)), server_now)
+        save_sync()
+        return True
+    return False
+
+
+def put_progress(bid: str, body: dict) -> dict:
+    load_sync()
+    server_now = now_ms()
+    item = _merge_item(f"novel:{bid}", {"progress": {
+        "chapter": int(body.get("chapter", 0)),
+        "block": int(body.get("block", 0)),
+        "offset": int(body.get("offset", 0)),
+        "percent": float(body.get("percent", 0)),
+        "updated": server_now,
+    }}, "legacy", server_now)
+    _sync["serverTime"] = server_now
+    save_sync()
+    refresh_progress_cache()
+    return {"ok": True, "updated": item.get("updated", server_now)}
 
 
 # --------------------------- HTTP ---------------------------
@@ -648,7 +926,7 @@ class Api:
             g["count"] += 1
         return sorted(groups.values(), key=lambda g: natural_key(g["name"]))
 
-    def books(self, q="", series=""):
+    def books(self, q="", series="", folder=None, author="", sort="added", page=0, size=0, seed=0):
         idx = get_index(self.cfg)
         load_progress()
         q = (q or "").strip().lower()
@@ -656,17 +934,38 @@ class Api:
         for b in idx["books"]:
             if series and b["series"] != series:
                 continue
+            if folder is not None and b.get("folder", "") != folder:
+                continue
+            if author and b.get("author", "") != author:
+                continue
             if q and q not in (b["title"] + " " + b["author"] + " " + b["series"]).lower():
                 continue
             p = _progress.get(b["id"]) or {}
             out.append({
                 "id": b["id"], "title": b["title"], "author": b["author"], "series": b["series"],
-                "format": b["format"], "size": b["size"],
+                "folder": b.get("folder", ""),
+                "format": b["format"], "size": b["size"], "chapters": b.get("chapters", 0),
+                "added": b.get("mtime", 0),
                 "cover": bool(b.get("cover")),
                 "percent": p.get("percent", 0), "updated": p.get("updated", 0),
                 "chapter": p.get("chapter", 0),
             })
-        out.sort(key=lambda b: (b["series"], natural_key(b["title"])))
+
+        if sort == "title":
+            out.sort(key=lambda x: natural_key(x["title"]))
+        elif sort == "author":
+            out.sort(key=lambda x: (x["author"], natural_key(x["title"])))
+        elif sort == "folder":
+            out.sort(key=lambda x: (natural_key(x["folder"]), natural_key(x["title"])))
+        elif sort == "size":
+            out.sort(key=lambda x: -x["size"])
+        elif sort == "chapters":
+            out.sort(key=lambda x: -x["chapters"])
+        elif sort == "random":
+            rnd = random.Random(seed or 0)
+            rnd.shuffle(out)
+        else:  # added
+            out.sort(key=lambda x: -x["added"])
         return out
 
     def book(self, bid):
@@ -676,8 +975,39 @@ class Api:
         chapters = book_chapters(self.cfg, b)
         p = _progress.get(bid) or {}
         return {"id": b["id"], "title": b["title"], "author": b["author"], "series": b["series"],
-                "format": b["format"], "size": b["size"], "cover": bool(b.get("cover")),
+                "folder": b.get("folder", ""), "format": b["format"], "size": b["size"],
+                "chapters": b.get("chapters", 0), "added": b.get("mtime", 0),
+                "cover": bool(b.get("cover")),
                 "chapterCount": len(chapters), "progress": p}
+
+    def folders(self):
+        idx = get_index(self.cfg)
+        direct = {}
+        for b in idx["books"]:
+            f = b.get("folder", "")
+            direct[f] = direct.get(f, 0) + 1
+        entries = {"": {"path": "", "name": "全部", "depth": 0,
+                        "direct": direct.get("", 0), "total": len(idx["books"])}}
+        for f in direct:
+            if not f:
+                continue
+            parts = f.split("/")
+            for i in range(1, len(parts) + 1):
+                p = "/".join(parts[:i])
+                entries.setdefault(p, {"path": p, "name": parts[i - 1], "depth": i - 1,
+                                       "direct": direct.get(p, 0), "total": 0})
+            for i in range(1, len(parts) + 1):
+                p = "/".join(parts[:i])
+                entries[p]["total"] += direct[f]
+        return sorted(entries.values(), key=lambda e: (e["depth"], natural_key(e["path"])))
+
+    def authors(self):
+        idx = get_index(self.cfg)
+        counts = {}
+        for b in idx["books"]:
+            counts[b.get("author", "")] = counts.get(b.get("author", ""), 0) + 1
+        return [{"name": k, "count": v} for k, v in
+                sorted(counts.items(), key=lambda kv: (-kv[1], natural_key(kv[0])))]
 
     def chapters(self, bid):
         b = find_book(self.cfg, bid)
@@ -743,8 +1073,49 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(api.health())
             if path == "/api/series":
                 return self.send_json(api.series())
+            if path == "/api/folders":
+                return self.send_json(api.folders())
+            if path == "/api/authors":
+                return self.send_json(api.authors())
             if path == "/api/books":
-                return self.send_json(api.books(qs.get("q", [""])[0], qs.get("series", [""])[0]))
+                page = int(qs.get("page", ["0"])[0] or 0)
+                size = int(qs.get("size", ["0"])[0] or 0)
+                items = api.books(
+                    q=qs.get("q", [""])[0],
+                    series=qs.get("series", [""])[0],
+                    folder=qs["folder"][0] if "folder" in qs else None,
+                    author=qs.get("author", [""])[0],
+                    sort=qs.get("sort", ["added"])[0],
+                    page=page,
+                    size=size,
+                    seed=int(qs.get("seed", ["0"])[0] or 0),
+                )
+                total = len(items)
+                if size > 0:
+                    items = items[page * size:(page + 1) * size]
+                    pages = (total + size - 1) // size
+                else:
+                    pages = 1
+                body = json.dumps(items, ensure_ascii=False).encode("utf-8")
+                etag = '"' + hashlib.sha1(
+                    (self.path + "|" + str(get_index(api.cfg).get("generated", 0))).encode("utf-8")
+                ).hexdigest()[:16] + '"'
+                if self.headers.get("If-None-Match") == etag:
+                    self.send_response(304)
+                    self.send_header("ETag", etag)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("ETag", etag)
+                self.send_header("X-Total-Count", str(total))
+                self.send_header("X-Page-Count", str(pages))
+                self.end_headers()
+                self.wfile.write(body)
+                return
             m = re.match(r"^/api/books/([0-9a-f]{12})$", path)
             if m:
                 return self.send_json(api.book(m.group(1)))
@@ -774,6 +1145,21 @@ class Handler(BaseHTTPRequestHandler):
             if m:
                 load_progress()
                 return self.send_json(_progress.get(m.group(1), {}))
+            if path == "/api/sync/health":
+                load_sync()
+                return self.send_json({
+                    "ok": True, "schema": _sync.get("schema", 1),
+                    "items": len(_sync.get("items", {})),
+                    "serverTime": now_ms(),
+                })
+            if path == "/api/sync/state":
+                modules = [x for x in qs.get("modules", [""])[0].split(",") if x]
+                since = int(qs.get("since", ["0"])[0] or 0)
+                return self.send_json(sync_state(since, modules or None))
+            if path == "/api/sync/bookmarks":
+                module = qs.get("module", ["novel"])[0]
+                book_id = qs.get("bookId", [""])[0]
+                return self.send_json(sync_bookmarks(module, book_id))
             if path == "/":
                 return self.send_json(api.health())
             return self.send_json({"error": "not found"}, 404)
@@ -786,26 +1172,34 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_PUT(self):
         api: Api = self.server.api
-        m = re.match(r"^/api/progress/([0-9a-f]{12})$", urlparse(self.path).path)
-        if not m:
-            return self.send_json({"error": "not found"}, 404)
+        path = urlparse(self.path).path
         try:
             length = int(self.headers.get("Content-Length") or 0)
             body = json.loads(self.rfile.read(length) or b"{}")
         except Exception:
             return self.send_json({"error": "bad json"}, 400)
-        bid = m.group(1)
-        load_progress()
-        with _lock:
-            _progress[bid] = {
-                "chapter": int(body.get("chapter", 0)),
-                "block": int(body.get("block", 0)),
-                "offset": int(body.get("offset", 0)),
-                "percent": float(body.get("percent", 0)),
-                "updated": int(now()),
-            }
-            save_progress()
-        return self.send_json({"ok": True})
+
+        if path == "/api/sync/state":
+            return self.send_json(sync_put(body))
+
+        m = re.match(r"^/api/progress/([0-9a-f]{12})$", path)
+        if not m:
+            return self.send_json({"error": "not found"}, 404)
+        return self.send_json(put_progress(m.group(1), body))
+
+    def do_DELETE(self):
+        u = urlparse(self.path)
+        m = re.match(r"^/api/sync/bookmarks/([A-Za-z0-9_\-]+)$", u.path)
+        if not m:
+            return self.send_json({"error": "not found"}, 404)
+        qs = parse_qs(u.query)
+        ok = sync_delete_bookmark(
+            m.group(1),
+            module=qs.get("module", ["novel"])[0],
+            book_id=qs.get("bookId", [""])[0],
+            device=qs.get("deviceId", [""])[0],
+        )
+        return self.send_json({"ok": ok})
 
     def do_POST(self):
         if urlparse(self.path).path == "/api/rescan":

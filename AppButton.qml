@@ -16,14 +16,35 @@ Button {
     bottomPadding: 0
     font.pixelSize: Theme.fontSizeLabel
     font.weight: Font.Medium
-    highlighted: variant === "filled"
-    flat: variant !== "filled"
     Material.elevation: Theme.elevationNone
+
+    readonly property color containerColor: variant === "filled" ? Theme.primary
+                                        : variant === "tonal" ? Theme.secondaryContainer
+                                        : "transparent"
+    readonly property color labelColor: variant === "filled" ? Theme.onPrimary
+                                    : variant === "tonal" ? Theme.onSecondaryContainer
+                                    : Theme.primary
+
+    background: Rectangle {
+        radius: Theme.buttonHeight / 2
+        color: control.containerColor
+        border.width: control.variant === "text" ? 0 : 0
+        border.color: Theme.outline
+    }
+
+    // 状态层：按下 8%，禁用 38%，与 Theme 里其它组件一致
+    Rectangle {
+        anchors.fill: parent
+        radius: Theme.buttonHeight / 2
+        color: control.variant === "filled" ? Theme.onPrimary : Theme.primary
+        opacity: !control.enabled ? 0.0 : (control.down ? 0.12 : 0.0)
+        Behavior on opacity { NumberAnimation { duration: Theme.durationShort } }
+    }
 
     contentItem: Text {
         text: control.text
         font: control.font
-        color: control.variant === "filled" ? "#FFFFFF" : Theme.primary
+        color: control.labelColor
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight

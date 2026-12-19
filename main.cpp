@@ -5,11 +5,13 @@
 #include <QNetworkDiskCache>
 #include <QNetworkRequest>
 #include <QStandardPaths>
+#include <qqml.h>
 
 #include "dataitems/libraryitem.h"
 #include "dataitems/comicitem.h"
 #include "dataitems/folderitem.h"
 #include "coverimageprovider.h"
+#include "synccontroller.h"
 
 class QmlNetworkAccessManager : public QNetworkAccessManager
 {
@@ -57,6 +59,9 @@ int main(int argc, char *argv[])
     qmlRegisterUncreatableMetaObject(FolderItem::staticMetaObject, "net.blumia.pineapple.comic.reader.folderitem", 1, 0, "FolderItem", "enum");
 
     QmlNetworkAccessManagerFactory namFactory;
+
+    // 同步单例由 QML_SINGLETON 声明，这里提前建好，保证 C++ 侧使用时也只一份
+    SyncController::instance();
 
     QQmlApplicationEngine engine;
     engine.setNetworkAccessManagerFactory(&namFactory);

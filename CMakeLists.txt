@@ -22,6 +22,8 @@ qt_add_executable(pcomic
     dataitems/folderitem.h
     novelcontroller.cpp
     novelcontroller.h
+    synccontroller.cpp
+    synccontroller.h
 )
 
 # 全局设计 token 作为 QML 单例（Theme.xxx）
@@ -46,6 +48,8 @@ qt_add_qml_module(pcomic
         AppMenu.qml
         NovelShelfPage.qml
         NovelReaderPage.qml
+        NovelOverviewPage.qml
+        NovelBookmarksPage.qml
 )
 
 # Qt for iOS sets MACOSX_BUNDLE_GUI_IDENTIFIER automatically since Qt 6.1.

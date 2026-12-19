@@ -35,6 +35,17 @@ Control {
     readonly property real contentWidth: Math.min(list.width - Theme.pagePadding * 2, 640)
     readonly property real contentX: Math.max(Theme.pagePadding, (list.width - contentWidth) / 2)
 
+    // 本书书签；直接读 bookmarks 属性，增删 / 同步后弹层内会刷新
+    readonly property var currentBookmarks: {
+        const all = Novel.bookmarks
+        const id = Novel.bookId
+        const out = []
+        for (let i = 0; i < all.length; ++i) {
+            if (all[i].bookId === id) out.push(all[i])
+        }
+        return out
+    }
+
     onVisibleChanged: {
         if (visible) {
             Qt.inputMethod.hide()
@@ -50,6 +61,18 @@ Control {
                 saveTimer.restart()
             }
         }
+    }
+
+    function currentBlock() {
+        if (list.count === 0) return 0
+        const i = list.indexAt(1, list.contentY + 1)
+        return i >= 0 ? i : 0
+    }
+
+    function addBookmark() {
+        Novel.addBookmarkHere(Novel.chapterIndex, currentBlock(), noteField.text)
+        noteField.text = ""
+        page.reportProgress()
     }
 
     function reportProgress() {
@@ -119,6 +142,15 @@ Control {
                     }
                 }
 
+                ToolButton {
+                    implicitWidth: Theme.iconButtonSize
+                    implicitHeight: Theme.iconButtonSize
+                    padding: 0
+                    text: "书签"
+                    font.pixelSize: Theme.fontSizeLabelSmall
+                    Material.foreground: page.paperFg
+                    onClicked: bookmarkPopup.open()
+                }
                 ToolButton {
                     implicitWidth: Theme.iconButtonSize
                     implicitHeight: Theme.iconButtonSize
@@ -413,7 +445,6 @@ Control {
                     leftPadding: Theme.pagePadding
                     rightPadding: Theme.pagePadding
                     highlighted: model.index === Novel.chapterIndex
-                    Material.listHighlightColor: Theme.secondaryContainer
                     onClicked: {
                         Novel.openChapter(model.index)
                         chapterDrawer.close()
@@ -518,6 +549,143 @@ Control {
                 Layout.topMargin: Theme.spaceXs
                 text: "完成"
                 onClicked: settingsPopup.close()
+            }
+        }
+    }
+
+    // ---------------- 书签 ----------------
+    Popup {
+        id: bookmarkPopup
+        width: Math.min(360, page.width - Theme.pagePadding * 2)
+        height: Math.min(page.height * 0.76, 560)
+        x: Math.round((page.width - width) / 2)
+        y: Math.round((page.height - height) / 2)
+        modal: true
+        dim: true
+        closePolicy: Popup.CloseOnPressOutside | Popup.CloseOnEscape
+
+        background: Rectangle {
+            radius: Theme.radiusM
+            color: Theme.surfaceContainerLow
+            border.width: 1
+            border.color: Theme.outlineVariant
+        }
+
+        contentItem: ColumnLayout {
+            spacing: Theme.spaceM
+
+            Label {
+                Layout.fillWidth: true
+                text: "书签"
+                font.pixelSize: Theme.fontSizeTitle
+                font.weight: Font.Medium
+                color: Theme.onSurface
+            }
+
+            Label {
+                Layout.fillWidth: true
+                text: Novel.chapterTitle !== ""
+                      ? "当前位置：第 " + (Novel.chapterIndex + 1) + " 章 · " + Novel.chapterTitle
+                      : ""
+                font.pixelSize: Theme.fontSizeCaption
+                color: Theme.onSurfaceVariant
+                elide: Text.ElideRight
+                maximumLineCount: 1
+            }
+
+            AppTextField {
+                id: noteField
+                Layout.fillWidth: true
+                placeholderText: "备注（可选）"
+            }
+
+            AppButton {
+                Layout.fillWidth: true
+                text: "在当前位置添加书签"
+                enabled: Novel.chapterIndex >= 0
+                onClicked: page.addBookmark()
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 1
+                color: Theme.outlineVariant
+            }
+
+            Label {
+                Layout.fillWidth: true
+                text: page.currentBookmarks.length > 0
+                      ? "本书书签 · " + page.currentBookmarks.length + " 个"
+                      : "本书还没有书签"
+                font.pixelSize: Theme.fontSizeLabelSmall
+                color: Theme.onSurfaceVariant
+            }
+
+            ListView {
+                id: bookmarkList
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                model: page.currentBookmarks
+                boundsBehavior: Flickable.StopAtBounds
+
+                delegate: ItemDelegate {
+                    id: bookmarkRow
+                    required property var modelData
+                    width: bookmarkList.width
+                    height: Math.max(Theme.listItemHeight, bookmarkColumn.implicitHeight + Theme.spaceM)
+                    leftPadding: Theme.spaceS
+                    rightPadding: 0
+
+                    onClicked: {
+                        bookmarkPopup.close()
+                        Novel.openBookmark(modelData.bookId, modelData.id)
+                    }
+
+                    contentItem: RowLayout {
+                        spacing: Theme.spaceS
+
+                        ColumnLayout {
+                            id: bookmarkColumn
+                            Layout.fillWidth: true
+                            spacing: 2
+
+                            Label {
+                                Layout.fillWidth: true
+                                text: "第 " + (modelData.chapter + 1) + " 章"
+                                      + (modelData.chapterTitle !== "" ? " · " + modelData.chapterTitle : "")
+                                font.pixelSize: Theme.fontSizeLabelSmall
+                                color: Theme.onSurface
+                                elide: Text.ElideRight
+                                maximumLineCount: 1
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                text: (modelData.note !== undefined && modelData.note !== "")
+                                      ? modelData.note
+                                      : (modelData.snippet !== undefined ? modelData.snippet : "")
+                                font.pixelSize: Theme.fontSizeCaption
+                                color: Theme.onSurfaceVariant
+                                elide: Text.ElideRight
+                                maximumLineCount: 1
+                            }
+                        }
+
+                        ToolButton {
+                            implicitWidth: Theme.touchTarget
+                            implicitHeight: Theme.touchTarget
+                            padding: 0
+                            onClicked: Novel.removeBookmark(bookmarkRow.modelData.bookId,
+                                                             bookmarkRow.modelData.id)
+                            contentItem: Text {
+                                anchors.centerIn: parent
+                                text: "×"
+                                font.pixelSize: Theme.fontSizeBody
+                                color: Theme.onSurfaceVariant
+                            }
+                        }
+                    }
+                }
             }
         }
     }
