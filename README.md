@@ -72,6 +72,53 @@ YACReader 的 `/remote` 会给服务端会话设当前漫画并打开 cbz，约 
 
 详情页的社团、作者两行都可点击。`filterByAuthor` / `filterByCircle` 记下筛的是哪个字段（`authorFilterIsCircle`），不依赖当前排序模式；点击用 `Qt.callLater` 延后执行，避免在点击处理器里同步销毁详情页。
 
+## 界面规范（Material 3）
+
+全部视觉参数集中在 `Theme.qml`，页面与组件只引用 token，不写零散数值。
+
+### 颜色角色
+
+低饱和粉 + 墨色的 Material 3 配色，浅色 / 深色两套值定义在同一处：`primary` / `onPrimary` / `primaryContainer` / `surface` / `surfaceContainerLow` / `onSurface` / `onSurfaceVariant` / `outline` / `outlineVariant` / `error` / `inverseSurface` 等。控件颜色来自这些角色，不再出现页面级硬编码色值。
+
+### 字体阶梯
+
+| token | 字号 | 用途 |
+|---|---|---|
+| `fontSizeHeadline` | 22 | 页面主标题 |
+| `fontSizeTitleLarge` | 20 | 应用栏、抽屉标题、详情标题 |
+| `fontSizeTitle` | 16 | 列表主文本、按钮大字 |
+| `fontSizeBody` / `BodyLarge` | 14 / 16 | 正文、输入框 |
+| `fontSizeLabel` / `LabelSmall` | 14 / 12 | 按钮、Chip、辅助信息 |
+| `fontSizeCaption` | 11 | 次级说明 |
+
+行高按层级固定：标题 1.25、正文 1.4、标签 1.3。
+
+### 间距与圆角
+
+间距刻度 4dp 基准：4 / 8 / 12 / 16 / 24 / 32；页面左右留白 16dp，网格间距 8dp。圆角 4 / 8 / 12 / 16 / 28，卡片与菜单 12、Chip 8、按钮与输入框沿用组件自身形状。
+
+### 组件
+
+| 组件 | 规范 |
+|---|---|
+| 按钮 `AppButton` | 高 48；filled / text 两种；水平内边距 24；文字 14 Medium；禁用 38% |
+| 输入框 `AppTextField` | 高 56；Material Outlined；左右内边距 16；文字 16 |
+| 卡片 `AppCard` | 圆角 12；surfaceContainerLow；1dp outlineVariant 描边 |
+| Chip `AppChip` | 高 32；圆角 8；选中 secondaryContainer，未选中描边；按下 8% 状态层 |
+| 菜单 `AppMenu` | 行高 48；文字 14；左侧勾选；分组分隔线；宽 300，最大高度 70% 屏高 |
+| 列表项 | 单行 64、双行内容自适应；左右内边距 16；带 ripple |
+| 应用栏 | 高 64；标题 20 Medium，副标题 12；图标触控区 48 |
+| 底部分页栏 | 高 56；翻页组居中，每页数量靠右 |
+| 动效 | 150 / 250 / 350 ms 三档，用于状态层与弹出层 |
+
+### 布局
+
+- 统一由 `Theme.pagePadding` 控制左右留白；详情页正文宽度上限 560dp 并居中
+- 列表封面固定 2:3 卡片裁切，横竖版混排时卡片高度一致
+- 详情页封面按图片真实宽高比计算高度，最高不超过屏幕 55%
+- 长文本一律 `elide` + `maximumLineCount`，标题两行封顶
+- 触控目标不小于 48dp（图标按钮 48，列表项 64，Chip 32 视觉高度）
+
 ## 构建
 
 需要 Qt 6.8.3（含 `qtimageformats` 模块，webp 支持在里面）、NDK r26b、JDK 21、CMake、Ninja。

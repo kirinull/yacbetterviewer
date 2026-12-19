@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Controls.Material
 import QtQuick.Layouts
 import net.blumia.pineapple.comic.reader
 
@@ -9,6 +10,23 @@ ApplicationWindow {
     height: 640
     visible: true
     title: qsTr("yacbetterviewer")
+    color: Theme.surface
+
+    // Material 3 主题：颜色角色全部来自 Theme
+    Material.theme: Theme.isDark ? Material.Dark : Material.Light
+    Material.primary: Theme.primary
+    Material.accent: Theme.primary
+    Material.background: Theme.surface
+    Material.foreground: Theme.onSurface
+
+    SystemPalette {
+        id: sysPalette
+        colorGroup: SystemPalette.Active
+    }
+
+    Component.onCompleted: {
+        Theme.isDark = sysPalette.window.hslLightness < 0.5
+    }
 
     // 关键：列表页必须常驻。
     // 之前用 Loader 切页，从详情返回时 ComicSelectionPage 被销毁重建，
@@ -26,9 +44,18 @@ ApplicationWindow {
             return 3
         }
 
-        ConnectServerPage { }
-        LibrarySelectionPage { }
-        ComicSelectionPage { }
+        ConnectServerPage {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+        }
+        LibrarySelectionPage {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+        }
+        ComicSelectionPage {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+        }
 
         Item {
             Loader {

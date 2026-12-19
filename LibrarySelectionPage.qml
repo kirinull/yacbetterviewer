@@ -1,28 +1,88 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Controls.Material
 import QtQuick.Layouts
 import net.blumia.pineapple.comic.reader
 import net.blumia.pineapple.comic.reader.libraryitem
 
 Control {
-    anchors.fill: parent
-    padding: 5
+    id: page
+    padding: 0
+
     contentItem: ColumnLayout {
-        Label {
-            text: "Libraries"
-            font.pixelSize: 20
+        spacing: 0
+
+        // 顶部应用栏
+        Item {
+            Layout.fillWidth: true
+            Layout.preferredHeight: Theme.appBarHeight
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: Theme.pagePadding
+                anchors.rightMargin: Theme.pagePadding
+                spacing: Theme.spaceM
+
+                Label {
+                    Layout.fillWidth: true
+                    text: "漫画库"
+                    font.pixelSize: Theme.fontSizeTitleLarge
+                    font.weight: Font.Medium
+                    color: Theme.onSurface
+                    elide: Text.ElideRight
+                }
+            }
         }
+
         ListView {
             id: listView
+            clip: true
             Layout.fillWidth: true
             Layout.fillHeight: true
             model: DelegateModel {
                 model: AppController.librariesModel
                 delegate: ItemDelegate {
-                    text: model.display
-                    width: ListView.view.width
+                    id: libraryItem
+                    width: listView.width
+                    height: Theme.listItemHeight
+                    leftPadding: Theme.pagePadding
+                    rightPadding: Theme.pagePadding
                     onClicked: function() {
                         AppController.selectedLibraryId = model.libraryId
+                    }
+
+                    contentItem: RowLayout {
+                        spacing: Theme.spaceM
+
+                        Rectangle {
+                            width: Theme.avatarSize
+                            height: Theme.avatarSize
+                            radius: width / 2
+                            color: Theme.primaryContainer
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: (model.display && model.display.length > 0)
+                                      ? model.display.substring(0, 1) : "?"
+                                font.pixelSize: Theme.fontSizeTitle
+                                font.weight: Font.Medium
+                                color: Theme.onPrimaryContainer
+                            }
+                        }
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: model.display
+                            font.pixelSize: Theme.fontSizeBodyLarge
+                            color: Theme.onSurface
+                            elide: Text.ElideRight
+                        }
+
+                        Label {
+                            text: "›"
+                            font.pixelSize: Theme.fontSizeTitleLarge
+                            color: Theme.onSurfaceVariant
+                        }
                     }
                 }
             }
@@ -46,7 +106,7 @@ Control {
 
     Connections {
         target: AppController
-        onLibrariesLoaded: function(count) {
+        function onLibrariesLoaded(count) {
             // 只有一个库时自动进入，省一次点击
             if (count === 1) {
                 const model = AppController.librariesModel

@@ -39,11 +39,9 @@ int main(int argc, char *argv[])
     app.setOrganizationName("Chestnut Software");
     app.setOrganizationDomain("blumia.net");
 
-    // FluentWinUI3 是 Windows 专属的 Qt Quick Controls 样式，Android 上没有这个模块，
-    // 强制指定会导致 Main.qml 加载失败并 SIGABRT。
-#ifndef Q_OS_ANDROID
-    qputenv("QT_QUICK_CONTROLS_STYLE", QByteArray("FluentWinUI3"));
-#endif
+    // 全平台统一 Material 风格：Qt 6.5+ 的 Material 实现就是 Material 3，
+    // 自带状态层、圆角、海拔与触控反馈，配合 Theme.qml 的 token 使用。
+    qputenv("QT_QUICK_CONTROLS_STYLE", QByteArray("Material"));
 
     qmlRegisterUncreatableMetaObject(LibraryItem::staticMetaObject, "net.blumia.pineapple.comic.reader.libraryitem", 1, 0, "LibraryItem", "enum");
     qmlRegisterUncreatableMetaObject(ComicItem::staticMetaObject, "net.blumia.pineapple.comic.reader.comicitem", 1, 0, "ComicItem", "enum");

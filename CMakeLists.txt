@@ -22,16 +22,26 @@ qt_add_executable(pcomic
     dataitems/folderitem.h
 )
 
+# 全局设计 token 作为 QML 单例（Theme.xxx）
+# 必须在 qt_add_qml_module 之前声明，否则 qmldir 里不会生成 singleton 标记
+set_source_files_properties(Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+
 qt_add_qml_module(pcomic
     URI net.blumia.pineapple.comic.reader
     VERSION 1.0
     QML_FILES
+        Theme.qml
         Main.qml
         ConnectServerPage.qml
         LibrarySelectionPage.qml
         ComicSelectionPage.qml
         ComicOverviewPage.qml
         ComicViewer.qml
+        AppButton.qml
+        AppTextField.qml
+        AppCard.qml
+        AppChip.qml
+        AppMenu.qml
 )
 
 # Qt for iOS sets MACOSX_BUNDLE_GUI_IDENTIFIER automatically since Qt 6.1.

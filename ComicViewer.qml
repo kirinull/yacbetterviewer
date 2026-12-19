@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Controls.Material
 import QtQuick.Layouts
 import QtQuick.Window
 import net.blumia.pineapple.comic.reader
@@ -199,17 +200,18 @@ Item {
         visible: !root.osdVisible
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottomMargin: 24
-        width: pageLabel.implicitWidth + 28
-        height: pageLabel.implicitHeight + 12
+        anchors.bottomMargin: Theme.spaceXl
+        width: pageLabel.implicitWidth + Theme.spaceXl * 2
+        height: Theme.chipHeight + Theme.spaceXs * 2
         radius: height / 2
-        color: "#B3000000"
+        color: Theme.inverseSurface
 
-        Label {
+        Text {
             id: pageLabel
             anchors.centerIn: parent
-            color: "white"
-            font.pixelSize: 13
+            color: Theme.inverseOnSurface
+            font.pixelSize: Theme.fontSizeLabelSmall
+            font.weight: Font.Medium
             text: `${root.currentPage + 1} / ${root.pageCount}`
         }
 
@@ -218,93 +220,127 @@ Item {
         }
     }
 
-    // 操作面板
-    Pane {
+    // 操作面板：Material 3 底部面板
+    Item {
         visible: root.osdVisible
         anchors.fill: parent
-        background: Rectangle {
-            color: sysPalette.window
-        }
 
-        SystemPalette {
-            id: sysPalette
-            colorGroup: SystemPalette.Active
-        }
-
-        ColumnLayout {
-            anchors.centerIn: parent
-            width: parent.width * 0.7
-            spacing: 12
-
-            Label {
-                Layout.alignment: Qt.AlignHCenter
-                font.pixelSize: 16
-                text: `第 ${root.currentPage + 1} 页 / 共 ${root.pageCount} 页`
+        // 遮罩
+        Rectangle {
+            anchors.fill: parent
+            color: Theme.scrim
+            TapHandler {
+                onTapped: root.osdVisible = false
             }
-            Slider {
-                id: pageSlider
-                Layout.fillWidth: true
-                from: 0
-                to: Math.max(root.pageCount - 1, 0)
-                stepSize: 1
-                value: root.currentPage
-                onMoved: {
-                    const p = Math.round(value)
-                    view.positionViewAtIndex(p, ListView.Beginning)
-                    root.currentPage = p
-                    // 拖到最末端就直接当作读完，不等滚动事件
-                    if (p >= root.pageCount - 1 && !root.markedFinished) {
-                        root.markedFinished = true
-                        AppController.saveProgress(root.comicId, p)
-                        AppController.markFinished(root.comicId, true)
+        }
+
+        Rectangle {
+            id: sheet
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            height: sheetContent.implicitHeight + Theme.spaceL * 2
+            topLeftRadius: Theme.radiusXl
+            topRightRadius: Theme.radiusXl
+            color: Theme.surfaceContainerLow
+
+            ColumnLayout {
+                id: sheetContent
+                anchors.fill: parent
+                anchors.margins: Theme.spaceL
+                spacing: Theme.spaceM
+
+                // 拖拽提示条
+                Rectangle {
+                    Layout.alignment: Qt.AlignHCenter
+                    implicitWidth: 32
+                    implicitHeight: 4
+                    radius: 2
+                    color: Theme.outlineVariant
+                }
+
+                Label {
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignHCenter
+                    text: `第 ${root.currentPage + 1} 页 / 共 ${root.pageCount} 页`
+                    font.pixelSize: Theme.fontSizeTitle
+                    font.weight: Font.Medium
+                    color: Theme.onSurface
+                }
+
+                Slider {
+                    id: pageSlider
+                    Layout.fillWidth: true
+                    from: 0
+                    to: Math.max(root.pageCount - 1, 0)
+                    stepSize: 1
+                    value: root.currentPage
+                    onMoved: {
+                        const p = Math.round(value)
+                        view.positionViewAtIndex(p, ListView.Beginning)
+                        root.currentPage = p
+                        // 拖到最末端就直接当作读完，不等滚动事件
+                        if (p >= root.pageCount - 1 && !root.markedFinished) {
+                            root.markedFinished = true
+                            AppController.saveProgress(root.comicId, p)
+                            AppController.markFinished(root.comicId, true)
+                        }
                     }
                 }
-            }
-            Button {
-                Layout.fillWidth: true
-                text: "继续阅读"
-                onClicked: root.osdVisible = false
-            }
-            Button {
-                Layout.fillWidth: true
-                text: "下一本"
-                enabled: AppController.hasNextComic()
-                onClicked: {
-                    root.persistProgress()
-                    root.osdVisible = false
-                    AppController.openNextComic()
+
+                AppButton {
+                    Layout.fillWidth: true
+                    text: "继续阅读"
+                    onClicked: root.osdVisible = false
                 }
-            }
-            Button {
-                Layout.fillWidth: true
-                text: "已看完，归档"
-                onClicked: {
-                    root.persistProgress()
-                    AppController.markFinished(root.comicId, true)
-                    root.osdVisible = false
-                    AppController.closeComic()
+
+                AppButton {
+                    Layout.fillWidth: true
+                    variant: "text"
+                    text: "下一本"
+                    enabled: AppController.hasNextComic()
+                    onClicked: {
+                        root.persistProgress()
+                        root.osdVisible = false
+                        AppController.openNextComic()
+                    }
                 }
-            }
-            Button {
-                Layout.fillWidth: true
-                text: {
-                    const _dep = AppController.favoriteCount   // 绑定在收藏变化后重算
-                    return AppController.isFavorite(root.comicId)
-                           ? "★ 已收藏（点击取消）"
-                           : "☆ 加入收藏"
+
+                AppButton {
+                    Layout.fillWidth: true
+                    variant: "text"
+                    text: "已看完，归档"
+                    onClicked: {
+                        root.persistProgress()
+                        AppController.markFinished(root.comicId, true)
+                        root.osdVisible = false
+                        AppController.closeComic()
+                    }
                 }
-                onClicked: AppController.toggleFavorite(root.comicId)
-            }
-                Button {
-                Layout.fillWidth: true
-                text: "关闭漫画"
-                onClicked: {
-                    root.persistProgress()
-                    root.osdVisible = false
-                    AppController.closeComic()
+
+                AppButton {
+                    Layout.fillWidth: true
+                    variant: "text"
+                    text: {
+                        const _dep = AppController.favoriteCount
+                        return AppController.isFavorite(root.comicId)
+                               ? "★ 已收藏（点击取消）"
+                               : "☆ 加入收藏"
+                    }
+                    onClicked: AppController.toggleFavorite(root.comicId)
+                }
+
+                AppButton {
+                    Layout.fillWidth: true
+                    variant: "text"
+                    text: "关闭漫画"
+                    onClicked: {
+                        root.persistProgress()
+                        root.osdVisible = false
+                        AppController.closeComic()
+                    }
                 }
             }
         }
     }
-
 }
