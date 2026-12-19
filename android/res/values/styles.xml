@@ -7,5 +7,8 @@
         <item name="android:navigationBarColor">#FFF8F8</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
+        <!-- API 35+ 默认强制 edge-to-edge，内容会压到系统手势条下面；
+             退出强制边缘显示，交给系统自己给内容留出安全区 -->
+        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
     </style>
 </resources>

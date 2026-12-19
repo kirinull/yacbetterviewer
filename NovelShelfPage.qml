@@ -91,11 +91,13 @@ Control {
                 implicitHeight: Theme.iconButtonSize
                 padding: 0
                 onClicked: Novel.closeShelf()
-                contentItem: Text {
-                    anchors.centerIn: parent
+                contentItem: Label {
+                    anchors.fill: parent
                     text: "←"
                     font.pixelSize: Theme.fontSizeTitleLarge
                     color: Theme.onSurface
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
                 }
             }
 
@@ -137,11 +139,13 @@ Control {
                 implicitHeight: Theme.iconButtonSize
                 padding: 0
                 onClicked: sortMenu.open()
-                contentItem: Text {
-                    anchors.centerIn: parent
+                contentItem: Label {
+                    anchors.fill: parent
                     text: "排序"
                     font.pixelSize: Theme.fontSizeLabelSmall
                     color: Theme.onSurfaceVariant
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
                 }
             }
 
@@ -153,11 +157,13 @@ Control {
                 implicitHeight: Theme.iconButtonSize
                 padding: 0
                 onClicked: Novel.openBookmarks()
-                contentItem: Text {
-                    anchors.centerIn: parent
+                contentItem: Label {
+                    anchors.fill: parent
                     text: "书签"
                     font.pixelSize: Theme.fontSizeLabelSmall
                     color: Theme.onSurfaceVariant
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
                 }
             }
 
@@ -332,12 +338,14 @@ Control {
                 anchors.fill: parent
                 anchors.leftMargin: Theme.pagePadding
                 anchors.rightMargin: Theme.pagePadding
+                // 给系统手势条留出空间，最后一行不被遮住
+                anchors.bottomMargin: Theme.spaceL
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 model: Novel.booksModel
 
                 cellWidth: width / Math.max(1, page.columns)
-                cellHeight: cellWidth * Theme.coverRatio + 70
+                cellHeight: cellWidth * Theme.coverRatio + 58
                 reuseItems: true
 
                 // 返回书架时恢复滚动位置：模型重填后按记录的 contentY 复位
@@ -917,9 +925,11 @@ Control {
         width: Math.min(page.width - Theme.pagePadding * 2, 420)
         x: Math.round((page.width - width) / 2)
         y: Math.round((page.height - height) / 2)
-        standardButtons: Dialog.Ok | Dialog.Cancel
+        standardButtons: Dialog.NoButton
 
-        ColumnLayout {
+        contentItem: ColumnLayout {
+            // 固定内容宽度：否则 ColumnLayout 用子项 implicitWidth，长文案会把内容撑出对话框
+            width: serverDialog.availableWidth
             spacing: Theme.spaceM
 
             Label {
@@ -935,6 +945,20 @@ Control {
                 Layout.fillWidth: true
                 placeholderText: "服务地址"
                 inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhUrlCharactersOnly
+            }
+        }
+
+        footer: RowLayout {
+            spacing: Theme.spaceS
+            Item { Layout.fillWidth: true }
+            AppButton {
+                variant: "text"
+                text: "取消"
+                onClicked: serverDialog.reject()
+            }
+            AppButton {
+                text: "确定"
+                onClicked: serverDialog.accept()
             }
         }
 

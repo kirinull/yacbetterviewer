@@ -131,8 +131,9 @@ Control {
                         Layout.fillWidth: true
                         text: {
                             const parts = []
-                            if (Novel.bookTitle !== "") parts.push(Novel.bookTitle)
+                            // 章节进度放前面：书名很长时先保证进度可见
                             if (Novel.chapterCount > 0) parts.push(`第 ${Novel.chapterIndex + 1} / ${Novel.chapterCount} 章`)
+                            if (Novel.bookTitle !== "") parts.push(Novel.bookTitle)
                             return parts.join(" · ")
                         }
                         font.pixelSize: Theme.fontSizeCaption
@@ -175,8 +176,8 @@ Control {
         // 进度细线
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: 2
-            color: page.barBg
+            Layout.preferredHeight: 1
+            color: Theme.outlineVariant
 
             Rectangle {
                 width: parent.width * Math.max(0.0, Math.min(1.0, Novel.progress))
@@ -193,6 +194,7 @@ Control {
             ListView {
                 id: list
                 anchors.fill: parent
+                anchors.topMargin: Theme.spaceM
                 clip: true
                 model: Novel.blocks
                 boundsBehavior: Flickable.StopAtBounds

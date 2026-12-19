@@ -23,7 +23,7 @@ Control {
     }
 
     function progressText() {
-        if (Novel.progress <= 0) {
+        if (Novel.progress < 0.005) {
             return "尚未开始"
         }
         return "已读 " + Math.round(Novel.progress * 100) + "%"
@@ -46,11 +46,13 @@ Control {
                 implicitHeight: Theme.iconButtonSize
                 padding: 0
                 onClicked: Novel.closeDetail()
-                contentItem: Text {
-                    anchors.centerIn: parent
+                contentItem: Label {
+                    anchors.fill: parent
                     text: "←"
                     font.pixelSize: Theme.fontSizeTitleLarge
                     color: Theme.onSurface
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
                 }
             }
 
@@ -63,11 +65,13 @@ Control {
                 implicitHeight: Theme.iconButtonSize
                 padding: 0
                 onClicked: Novel.openBookmarks()
-                contentItem: Text {
-                    anchors.centerIn: parent
+                contentItem: Label {
+                    anchors.fill: parent
                     text: "书签"
                     font.pixelSize: Theme.fontSizeLabelSmall
                     color: Theme.onSurfaceVariant
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
                 }
             }
 
@@ -116,7 +120,8 @@ Control {
                             anchors.fill: parent
                             source: Novel.selectedBookId !== ""
                                     ? Novel.coverUrl(Novel.selectedBookId) : ""
-                            fillMode: Image.PreserveAspectCrop
+                            // 封面完整显示，不裁书名
+                            fillMode: Image.PreserveAspectFit
                             asynchronous: true
                             cache: true
                         }
