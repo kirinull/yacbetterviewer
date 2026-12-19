@@ -12,6 +12,13 @@ Control {
         Novel.filter = searchField.text
     }
 
+    onVisibleChanged: {
+        if (!visible) {
+            Qt.inputMethod.hide()
+            searchField.focus = false
+        }
+    }
+
     contentItem: ColumnLayout {
         spacing: 0
 
@@ -111,6 +118,21 @@ Control {
                     onTriggered: page.applyFilter()
                 }
             }
+
+            ToolButton {
+                visible: searchField.text !== ""
+                anchors.right: searchField.right
+                anchors.rightMargin: Theme.spaceXs
+                anchors.verticalCenter: searchField.verticalCenter
+                implicitWidth: 40
+                implicitHeight: 40
+                text: "✕"
+                font.pixelSize: Theme.fontSizeTitle
+                onClicked: {
+                    searchField.text = ""
+                    Novel.filter = ""
+                }
+            }
         }
 
         // ---------------- 系列筛选 ----------------
@@ -159,7 +181,7 @@ Control {
 
                 readonly property int columns: Math.max(2, Math.min(4, Math.floor(width / 140)))
                 cellWidth: width / columns
-                cellHeight: cellWidth * Theme.coverRatio + Theme.spaceM + 56
+                cellHeight: cellWidth * Theme.coverRatio + 72
                 reuseItems: true
 
                 delegate: Item {
@@ -213,6 +235,7 @@ Control {
                     }
 
                     Label {
+                        id: titleLabel
                         anchors.top: coverBox.bottom
                         anchors.topMargin: Theme.spaceS
                         anchors.left: parent.left
@@ -230,12 +253,15 @@ Control {
                     }
 
                     Label {
+                        anchors.top: titleLabel.bottom
+                        anchors.topMargin: 2
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.leftMargin: Theme.gridGap / 2
                         anchors.rightMargin: Theme.gridGap / 2
-                        anchors.bottom: parent.bottom
-                        text: model.author !== "" ? model.author : model.series
+                        text: model.author !== ""
+                              ? model.author
+                              : (model.series !== "" ? model.series : model.format.toUpperCase())
                         font.pixelSize: Theme.fontSizeCaption
                         color: Theme.onSurfaceVariant
                         elide: Text.ElideRight
@@ -243,7 +269,10 @@ Control {
                     }
 
                     TapHandler {
-                        onTapped: Novel.openBook(model.id)
+                        onTapped: {
+                            Qt.inputMethod.hide()
+                            Novel.openBook(model.id)
+                        }
                     }
                 }
             }

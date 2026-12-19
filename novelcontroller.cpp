@@ -333,8 +333,8 @@ void NovelController::openBook(const QString &id)
         m_bookSeries = o.value(QStringLiteral("series")).toString();
         m_chapterCount = o.value(QStringLiteral("chapterCount")).toInt();
         emit bookChanged();
-    }, [this](const QString &err) {
-        setError(QStringLiteral("加载书籍失败：%1").arg(err));
+    }, [this](const QString &) {
+        // 书籍信息失败不阻断正文，章节列表和正文照常加载
     });
 
     // 本机进度优先；本机没有就问服务端（换设备时靠这个续读）
@@ -426,6 +426,11 @@ void NovelController::openChapter(int index)
         m_chapterTitle = o.value(QStringLiteral("title")).toString();
         m_blocks = blocks;
         m_chapterLoading = false;
+        if (m_state == Error) {
+            m_error.clear();
+            emit errorMessageChanged();
+            setState(Ready);
+        }
         emit chapterChanged();
         emit blocksChanged();
         emit chapterLoadingChanged();

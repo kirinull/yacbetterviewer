@@ -14,7 +14,7 @@ Control {
         id: prefs
         category: "novelReader"
         property int fontSize: 17
-        property real lineHeight: 1.7
+        property real lineSpacing: 1.7
         property int themeMode: 0        // 0 纸色 / 1 白色 / 2 夜间
     }
 
@@ -36,7 +36,9 @@ Control {
     readonly property real contentX: Math.max(Theme.pagePadding, (list.width - contentWidth) / 2)
 
     onVisibleChanged: {
-        if (!visible) {
+        if (visible) {
+            Qt.inputMethod.hide()
+        } else {
             reportProgress()
         }
     }
@@ -54,7 +56,7 @@ Control {
         if (Novel.view !== "reader" || list.count === 0) return
         const i = list.indexAt(1, list.contentY + 1)
         if (i >= 0) {
-            Novel.saveProgress(Novel.chapterIndex, i)
+            Novel.saveProgress(Novel.chapterIndex, i, Math.max(0, Math.round(list.contentY)))
         }
     }
 
@@ -183,13 +185,17 @@ Control {
                         x: page.contentX
                         width: page.contentWidth
                         topPadding: modelData.type === "h" ? Theme.spaceS : 0
-                        text: modelData.text
+                        text: {
+                            const t = modelData.text !== undefined ? modelData.text : ""
+                            // 正文段落首行缩进两格，标题与图片不缩
+                            return (modelData.type === "p" && t.length > 0) ? "　　" + t : t
+                        }
                         textFormat: Text.PlainText
                         font.pixelSize: modelData.type === "h"
                                         ? prefs.fontSize + 4 : prefs.fontSize
                         font.weight: modelData.type === "h" ? Font.Medium : Font.Normal
-                        lineHeight: prefs.lineHeight
-                        lineHeightMode: Text.ProportionalHeight
+                        lineHeightMode: Text.FixedHeight
+                        lineHeight: prefs.fontSize * prefs.lineSpacing
                         wrapMode: Text.Wrap
                         color: page.paperFg
                     }
@@ -215,24 +221,6 @@ Control {
                     spacing: Theme.spaceL
 
                     Item { Layout.preferredHeight: Theme.spaceXl }
-
-                    RowLayout {
-                        Layout.alignment: Qt.AlignHCenter
-                        spacing: Theme.spaceL
-
-                        AppButton {
-                            variant: "text"
-                            text: "‹ 上一章"
-                            enabled: Novel.chapterIndex > 0
-                            onClicked: Novel.prevChapter()
-                        }
-                        AppButton {
-                            variant: "text"
-                            text: "下一章 ›"
-                            enabled: Novel.chapterIndex < Novel.chapterCount - 1
-                            onClicked: Novel.nextChapter()
-                        }
-                    }
 
                     Label {
                         Layout.alignment: Qt.AlignHCenter
@@ -302,6 +290,16 @@ Control {
                     font.pixelSize: Theme.fontSizeBody
                     color: page.paperSub
                 }
+            }
+
+            // 空章节（纯插图页或空页）
+            Label {
+                anchors.centerIn: parent
+                visible: !Novel.chapterLoading && Novel.blocks.length === 0
+                         && Novel.state !== Novel.Error
+                text: "本章没有文字内容"
+                font.pixelSize: Theme.fontSizeBody
+                color: page.paperSub
             }
 
             // 错误
@@ -415,6 +413,7 @@ Control {
                     leftPadding: Theme.pagePadding
                     rightPadding: Theme.pagePadding
                     highlighted: model.index === Novel.chapterIndex
+                    Material.listHighlightColor: Theme.secondaryContainer
                     onClicked: {
                         Novel.openChapter(model.index)
                         chapterDrawer.close()
@@ -489,8 +488,8 @@ Control {
                     model: [1.5, 1.7, 1.9]
                     AppChip {
                         text: modelData.toFixed(1)
-                        selected: Math.abs(prefs.lineHeight - modelData) < 0.01
-                        onClicked: prefs.lineHeight = modelData
+                        selected: Math.abs(prefs.lineSpacing - modelData) < 0.01
+                        onClicked: prefs.lineSpacing = modelData
                     }
                 }
                 Item { Layout.fillWidth: true }

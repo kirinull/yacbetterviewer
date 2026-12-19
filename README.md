@@ -29,6 +29,13 @@ YACReader Library Server 的 Android 客户端。
 - 随机排序的种子持久化，重启后顺序不变
 - 浏览历史面板，按时间倒序，点击直达
 
+**小说**
+- 小说书架接独立的 `novel-server`（Python，无第三方依赖），支持 EPUB / TXT，按顶层文件夹分系列
+- 书架：封面网格、书名/作者搜索、系列筛选、阅读百分比
+- 阅读器：分段正文（首行缩进）、插图、目录抽屉、上一章 / 下一章、字号 / 行距 / 纸色・白色・夜间三种背景
+- 阅读进度本地保存并同步到服务端，换设备可续读
+- 入口：漫画库页底部、漫画抽屉、连接页
+
 **其他**
 - 封面磁盘缓存，命中率 100%，容量上限 120 MB
 - 详情页点作者/社团名，筛选该作者/社团的全部作品
@@ -119,6 +126,14 @@ YACReader 的 `/remote` 会给服务端会话设当前漫画并打开 cbz，约 
 - 长文本一律 `elide` + `maximumLineCount`，标题两行封顶
 - 触控目标不小于 48dp（图标按钮 48，列表项 64，Chip 32 视觉高度）
 
+## 小说服务
+
+小说不走 YACReader：它只服务漫画。仓库外的 `projects/novel-server` 提供独立 HTTP 服务，扫描本地书库（默认 `C:\Users\29267\Documents\light_books4`，不存在时回退到 `light_books`），解析 EPUB / TXT，输出书架、目录、正文、插图与进度接口。
+
+启动方式与接口说明见 `projects/novel-server/README.md`。客户端默认用漫画服务器同一台主机的 8894 端口，可在小说书架右上角「服务」里改。
+
+进度同时写本地 QSettings 和服务端 `/api/progress`：本地优先（同设备最新），本机没有记录时问服务端，实现换设备续读。
+
 ## 构建
 
 需要 Qt 6.8.3（含 `qtimageformats` 模块，webp 支持在里面）、NDK r26b、JDK 21、CMake、Ninja。
@@ -138,6 +153,8 @@ cmake --build build
 ## 已知限制
 
 - 只构建了 arm64-v8a
+- 小说只支持 EPUB 与 TXT；MOBI / AZW3 暂不支持
+- 小说书架依赖电脑上运行 `novel-server`，服务没开时书架会显示连接错误
 - 收藏与归档是本地标记，不写入 YACReader 服务端（服务端 v2 API 没有对应的写入字段）
 - **不支持在 App 内删除文件**。YACReader 的 v2 API 没有 DELETE 路由，手机也拿不到电脑上的写权限。要删文件请在电脑上操作，或用支持 SMB 的文件管理器挂载共享目录
 

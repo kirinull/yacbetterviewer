@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 与 Theme.surface 对齐的浅色主题，避免系统状态栏出现一条不同的粉色 -->
+    <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#FFF8F8</item>
+        <item name="android:statusBarColor">#FFF8F8</item>
+        <item name="android:navigationBarColor">#FFF8F8</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>
