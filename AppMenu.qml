@@ -68,7 +68,7 @@ Popup {
                     }
                     Label {
                         Layout.fillWidth: true
-                        text: modelData.text
+                        text: modelData.text !== undefined ? modelData.text : ""
                         font.pixelSize: Theme.fontSizeBody
                         color: Theme.onSurface
                         elide: Text.ElideRight

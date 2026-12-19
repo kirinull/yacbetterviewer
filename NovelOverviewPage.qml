@@ -10,18 +10,16 @@ Control {
     id: page
     padding: 0
 
-    // 依赖计数属性，其余页面改了收藏 / 归档后这里立刻跟着变
-    readonly property bool favorite: {
-        const _ = Novel.favoriteCount
-        return Novel.isFavorite(Novel.selectedBookId)
-    }
-    readonly property bool finished: {
-        const _ = Novel.finishedCount
-        return Novel.isFinished(Novel.selectedBookId)
-    }
+    // 收藏 / 已读完直接从 id 列表判断：列表一变，绑定就会重新求值
+    readonly property bool favorite: Novel.favoriteIds.indexOf(Novel.selectedBookId) >= 0
+    readonly property bool finished: Novel.finishedIds.indexOf(Novel.selectedBookId) >= 0
     readonly property int bookmarkTotal: {
-        const _ = Novel.bookmarkCount
-        return Novel.bookmarksFor(Novel.selectedBookId).length
+        const all = Novel.bookmarks
+        let n = 0
+        for (let i = 0; i < all.length; ++i) {
+            if (all[i].bookId === Novel.selectedBookId) ++n
+        }
+        return n
     }
 
     function progressText() {
@@ -145,8 +143,9 @@ Control {
                         }
 
                         AppChip {
+                            visible: Novel.bookAuthor !== ""
                             Layout.maximumWidth: parent.width
-                            text: Novel.bookAuthor !== "" ? Novel.bookAuthor : "未知作者"
+                            text: Novel.bookAuthor
                             selected: false
                             onClicked: {
                                 Novel.authorFilter = Novel.bookAuthor
@@ -181,7 +180,7 @@ Control {
                     }
                 }
 
-                RowLayout {
+                ColumnLayout {
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.pagePadding
                     Layout.rightMargin: Theme.pagePadding
@@ -194,15 +193,23 @@ Control {
                         enabled: Novel.chapterCount > 0
                         onClicked: Novel.startReading()
                     }
-                    AppButton {
-                        variant: "tonal"
-                        text: page.favorite ? "★ 已收藏" : "☆ 收藏"
-                        onClicked: Novel.toggleFavorite(Novel.selectedBookId)
-                    }
-                    AppButton {
-                        variant: "tonal"
-                        text: page.finished ? "已读完" : "标记读完"
-                        onClicked: Novel.markFinished(Novel.selectedBookId, !page.finished)
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.spaceS
+
+                        AppButton {
+                            Layout.fillWidth: true
+                            variant: "tonal"
+                            text: page.favorite ? "★ 已收藏" : "☆ 收藏"
+                            onClicked: Novel.toggleFavorite(Novel.selectedBookId)
+                        }
+                        AppButton {
+                            Layout.fillWidth: true
+                            variant: "tonal"
+                            text: page.finished ? "✓ 已读完" : "标记读完"
+                            onClicked: Novel.markFinished(Novel.selectedBookId, !page.finished)
+                        }
                     }
                 }
 
@@ -229,11 +236,17 @@ Control {
             }
 
             delegate: ItemDelegate {
+                id: chapterRow
                 width: chapterList.width
-                height: Theme.listItemHeight
+                height: Theme.touchTarget + Theme.spaceS
                 leftPadding: Theme.pagePadding
                 rightPadding: Theme.pagePadding
                 highlighted: model.index === Novel.chapterIndex
+
+                // 当前章节用次要容器色，不用 Material 默认的灰底
+                background: Rectangle {
+                    color: chapterRow.highlighted ? Theme.secondaryContainer : "transparent"
+                }
 
                 onClicked: Novel.openBookAt(Novel.selectedBookId, model.index, 0)
 

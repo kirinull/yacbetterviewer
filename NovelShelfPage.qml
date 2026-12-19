@@ -40,6 +40,9 @@ Control {
     }
 
     function subtitle() {
+        if (Novel.totalCount === 0 && Novel.state === Novel.Loading) {
+            return "读取中…"
+        }
         const parts = [Novel.totalCount + " 本"]
         if (inFavorites) {
             parts.push("收藏")
@@ -310,7 +313,7 @@ Control {
                 model: Novel.booksModel
 
                 cellWidth: width / Math.max(1, page.columns)
-                cellHeight: cellWidth * Theme.coverRatio + 74
+                cellHeight: cellWidth * Theme.coverRatio + 70
                 reuseItems: true
 
                 // 返回书架时恢复滚动位置：模型重填后按记录的 contentY 复位
@@ -357,7 +360,9 @@ Control {
                             anchors.centerIn: parent
                             text: (model.title && model.title.length > 0) ? model.title.substring(0, 1) : "书"
                             font.pixelSize: Theme.fontSizeHeadline
+                            font.weight: Font.Medium
                             color: Theme.onSurfaceVariant
+                            opacity: 0.45
                         }
 
                         // 收藏角标
@@ -410,7 +415,10 @@ Control {
                         anchors.leftMargin: Theme.gridGap / 2
                         anchors.rightMargin: Theme.gridGap / 2
                         // 固定两行高度，不同长度的书名下作者行仍然对齐
-                        height: Math.ceil(Theme.fontSizeLabelSmall * Theme.lineHeightLabel * 2) + 4
+                        // lineHeight 用固定值：Proportional 会乘上字体自然行高，
+                        // 实际行高比 fontSize*factor 更大，算不准卡片高度
+                        readonly property int titleLine: Math.round(Theme.fontSizeLabelSmall * 1.35)
+                        height: titleLine * 2 + 4
 
                         Label {
                             anchors.fill: parent
@@ -418,10 +426,10 @@ Control {
                             text: model.title
                             font.pixelSize: Theme.fontSizeLabelSmall
                             font.weight: Font.Medium
-                            lineHeight: Theme.lineHeightLabel
+                            lineHeightMode: Text.FixedHeight
+                            lineHeight: titleBox.titleLine
                             wrapMode: Text.Wrap
                             maximumLineCount: 2
-                            elide: Text.ElideRight
                             color: Theme.onSurface
                         }
                     }
@@ -433,9 +441,13 @@ Control {
                         anchors.right: parent.right
                         anchors.leftMargin: Theme.gridGap / 2
                         anchors.rightMargin: Theme.gridGap / 2
-                        text: model.author !== ""
-                              ? model.author
-                              : (model.series !== "" ? model.series : model.format.toUpperCase())
+                        // 作者优先；作者缺失时只在系列名不出现在书名里才显示，避免与书名重复
+                        text: {
+                            if (model.author !== "") return model.author
+                            if (model.series !== "" && model.title.indexOf(model.series) < 0) return model.series
+                            return ""
+                        }
+                        visible: text !== ""
                         font.pixelSize: Theme.fontSizeCaption
                         color: Theme.onSurfaceVariant
                         elide: Text.ElideRight

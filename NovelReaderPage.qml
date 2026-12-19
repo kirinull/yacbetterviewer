@@ -557,7 +557,8 @@ Control {
     Popup {
         id: bookmarkPopup
         width: Math.min(360, page.width - Theme.pagePadding * 2)
-        height: Math.min(page.height * 0.76, 560)
+        // 高度跟内容走：书签少时不留一大片空白，多了在列表内部滚动
+        height: Math.min(bookmarkBody.implicitHeight + Theme.spaceL * 2, page.height * 0.8)
         x: Math.round((page.width - width) / 2)
         y: Math.round((page.height - height) / 2)
         modal: true
@@ -572,6 +573,7 @@ Control {
         }
 
         contentItem: ColumnLayout {
+            id: bookmarkBody
             spacing: Theme.spaceM
 
             Label {
@@ -624,7 +626,7 @@ Control {
             ListView {
                 id: bookmarkList
                 Layout.fillWidth: true
-                Layout.fillHeight: true
+                Layout.preferredHeight: Math.min(contentHeight, Theme.listItemHeight * 4)
                 clip: true
                 model: page.currentBookmarks
                 boundsBehavior: Flickable.StopAtBounds

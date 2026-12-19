@@ -64,7 +64,7 @@ SKIP_TAGS = {"script", "style", "head", "rt", "rp"}
 
 JUNK_CHAPTER_RE = re.compile(
     r"^(标题|目录|目次|封面|封底|制作信息|制作说明|版权|版权页|contents|cover|titlepage|nav|toc|"
-    r"image[-_ ].*|.*\.(x?html?|jpg|jpeg|png|gif))$",
+    r"image[-_ ].*|.*_[^_]{1,40}_轻小说|.*\.(x?html?|jpg|jpeg|png|gif))$",
     re.I,
 )
 
@@ -240,6 +240,16 @@ class EpubBook:
         self.manifest = {}
         self._read_manifest()
         self.spine = self._read_spine()
+        self._title = ""
+
+    @property
+    def book_title(self) -> str:
+        if not self._title:
+            try:
+                self._title = (self.meta() or {}).get("title", "") or ""
+            except Exception:
+                self._title = ""
+        return self._title
 
     def _find_opf(self) -> str:
         try:
@@ -366,6 +376,9 @@ class EpubBook:
             if not title:
                 title = self._chapter_title(href)
             title = title or posixpath.basename(href)
+            # 目录里常把自己的书名当成一条“章节”，跳过
+            if title.strip() == self.book_title.strip():
+                continue
             if is_junk_chapter(title):
                 continue
             out.append({"href": href, "title": title, "index": len(out)})
@@ -519,9 +532,19 @@ def build_index(cfg: dict) -> dict:
                     entry["author"] = ""
                 if not entry.get("title"):
                     entry["title"] = os.path.splitext(fn)[0]
+                # 标题前的 [作者] 前缀：作者缺失时用它补作者，与已有作者重复时去掉
+                m = re.match(r"^\s*[\[\u3010【]([^\]\u3011】]{1,30})[\]\u3011】][\.\uff0e\u3001_\s]*", entry["title"])
+                if m:
+                    name = m.group(1).strip()
+                    rest = entry["title"][m.end():].strip()
+                    if not entry["author"] and rest:
+                        entry["author"] = name
+                        entry["title"] = rest
+                    elif entry["author"] and name == entry["author"].strip() and rest:
+                        entry["title"] = rest
                 books.append(entry)
     books.sort(key=lambda b: (b["series"].lower(), natural_key(b["title"])))
-    idx = {"schema": 2, "root": root, "warning": warning, "generated": int(now()), "books": books}
+    idx = {"schema": 4, "root": root, "warning": warning, "generated": int(now()), "books": books}
     write_json(cache_path("index.json"), idx)
     return idx
 
@@ -573,7 +596,7 @@ def get_index(cfg: dict) -> dict:
         if _index is None:
             cached = read_json(cache_path("index.json"), None)
             root, _ = resolve_root(cfg)
-            if cached and cached.get("root") == root and cached.get("schema") == 2 and cached.get("books"):
+            if cached and cached.get("root") == root and cached.get("schema") == 4 and cached.get("books"):
                 _index = cached
             else:
                 _index = build_index(cfg)
@@ -594,7 +617,7 @@ def book_chapters(cfg: dict, b: dict) -> list:
     if hit and hit[0] == sig:
         return hit[1]
     cached = read_json(cache_file, None)
-    if cached and cached.get("sig") == sig and cached.get("v") == 2:
+    if cached and cached.get("sig") == sig and cached.get("v") == 4:
         _chapter_cache[b["path"]] = (sig, cached["chapters"])
         return cached["chapters"]
     if b["format"] == "epub":
@@ -605,7 +628,7 @@ def book_chapters(cfg: dict, b: dict) -> list:
         for ch in chapters:
             ch.pop("content", None)
     _chapter_cache[b["path"]] = (sig, chapters)
-    write_json(cache_file, {"sig": sig, "v": 2, "chapters": chapters})
+    write_json(cache_file, {"sig": sig, "v": 4, "chapters": chapters})
     return chapters
 
 

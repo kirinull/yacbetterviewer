@@ -6,6 +6,7 @@
 #include <QNetworkAccessManager>
 #include <QObject>
 #include <QSet>
+#include <QStringList>
 #include <QVariantList>
 #include <QVariantMap>
 #include <QVector>
@@ -77,7 +78,9 @@ class NovelController : public QObject
     Q_PROPERTY(QString selectedBookId READ selectedBookId NOTIFY selectedBookChanged)
 
     Q_PROPERTY(int favoriteCount READ favoriteCount NOTIFY favoritesChanged)
+    Q_PROPERTY(QStringList favoriteIds READ favoriteIds NOTIFY favoritesChanged)
     Q_PROPERTY(int finishedCount READ finishedCount NOTIFY finishedChanged)
+    Q_PROPERTY(QStringList finishedIds READ finishedIds NOTIFY finishedChanged)
     Q_PROPERTY(int bookmarkCount READ bookmarkCount NOTIFY bookmarksChanged)
     Q_PROPERTY(QVariantList bookmarks READ bookmarks NOTIFY bookmarksChanged)
     Q_PROPERTY(QVariantList history READ history NOTIFY historyChanged)
@@ -130,7 +133,9 @@ public:
     void setListView(const QString &v);
 
     int favoriteCount() const { return m_favorites.size(); }
+    QStringList favoriteIds() const { return m_favorites.values(); }
     int finishedCount() const { return m_finished.size(); }
+    QStringList finishedIds() const { return m_finished.values(); }
     int bookmarkCount() const { return m_bookmarks.size(); }
     QVariantList bookmarks() const { return m_bookmarks; }
     QVariantList history() const { return m_history; }

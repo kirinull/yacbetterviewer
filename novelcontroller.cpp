@@ -631,9 +631,13 @@ void NovelController::prevChapter()
 
 void NovelController::closeBook()
 {
+    // 退出阅读时把待写的进度立刻落盘，回到详情页百分比才是新的
+    if (m_pendingDirty) {
+        flushProgress();
+    }
     // 返回详情页（与漫画一致）；没有选中书则回书架
     m_blocks.clear();
-    m_chapterIndex = -1;
+    // chapterIndex 保留：详情页目录靠它标出上次读到的那章
     m_chapterTitle.clear();
     m_chapterLoading = false;
     emit blocksChanged();

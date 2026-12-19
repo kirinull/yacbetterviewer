@@ -21,7 +21,7 @@ Button {
     readonly property color containerColor: variant === "filled" ? Theme.primary
                                         : variant === "tonal" ? Theme.secondaryContainer
                                         : "transparent"
-    readonly property color labelColor: variant === "filled" ? Theme.onPrimary
+    readonly property color labelColor: variant === "filled" ? "#FFFFFF"
                                     : variant === "tonal" ? Theme.onSecondaryContainer
                                     : Theme.primary
 
