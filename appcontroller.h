@@ -211,6 +211,11 @@ private:
     QStandardItemModel * m_comicsModel;
     QStandardItemModel * m_foldersModel;
 
+    // 抽屉里的文件夹列表：按库跨请求累积，进子文件夹时不会丢掉同级文件夹
+    QStringList m_folderIds;                  // 顺序
+    QHash<QString, QString> m_folderNames;    // folderId -> 显示名
+    int m_foldersLibraryId = -1;              // 上面的缓存属于哪个库
+
     QJsonArray m_allComics;      // 全量，用于重新过滤
     QHash<QString, int> m_indexById;   // comicId -> m_allComics 下标，避免线性查找
     QHash<QString, int> m_progressCache;  // comicId -> 本地阅读进度，避免每次读 QSettings

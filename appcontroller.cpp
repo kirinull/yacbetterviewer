@@ -152,11 +152,14 @@ void AppController::updateComicsInFolder(QString folderId)
             std::optional<QJsonDocument> libraries = reply.readJson();
             if (libraries && !(*libraries).isEmpty() && (*libraries).isArray()) {
                 const QJsonArray array = (*libraries).array();
-                m_foldersModel->clear();
-                // always add a top-level folder entry...for now
-                QJsonObject root;
-                root["id"] = "1";
-                m_foldersModel->appendRow(new FolderItem(root, "Root"));
+                // 抽屉里的文件夹列表跨请求累积：
+                // 进入子文件夹时只换漫画，不动已知文件夹，
+                // 否则同级文件夹（这次响应里没有）会从抽屉里消失。
+                if (m_foldersLibraryId != m_currentLibraryId) {
+                    m_foldersLibraryId = m_currentLibraryId;
+                    m_folderIds.clear();
+                    m_folderNames.clear();
+                }
 
                 m_allComics = QJsonArray();
                 m_warmedComicId.clear();   // 重新拉数据后之前的预热作废
@@ -164,10 +167,25 @@ void AppController::updateComicsInFolder(QString folderId)
                 for (const QJsonValue & value : array) {
                     QJsonObject obj = value.toObject();
                     if (obj["type"].toString() == QLatin1String("folder")) {
-                        m_foldersModel->appendRow(new FolderItem(obj, obj["folder_name"].toString()));
+                        const QString folderId = obj["id"].toString();
+                        if (!m_folderNames.contains(folderId)) {
+                            m_folderIds.append(folderId);
+                            m_folderNames.insert(folderId, obj["folder_name"].toString());
+                        }
                     } else {
                         m_allComics.append(obj);
                     }
+                }
+
+                // 用累积的文件夹表重填抽屉（Root 永远是第一项）
+                m_foldersModel->clear();
+                QJsonObject rootObj;
+                rootObj["id"] = "1";
+                m_foldersModel->appendRow(new FolderItem(rootObj, QStringLiteral("Root")));
+                for (const QString & folderId : std::as_const(m_folderIds)) {
+                    QJsonObject folderObj;
+                    folderObj["id"] = folderId;
+                    m_foldersModel->appendRow(new FolderItem(folderObj, m_folderNames.value(folderId)));
                 }
 
                 // 建 id -> 下标索引，供按 id 查找用。
