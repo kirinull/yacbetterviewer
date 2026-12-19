@@ -76,7 +76,7 @@ public:
     // 构建时注入的默认服务器地址，为空表示未配置
     Q_INVOKABLE QString defaultServerUrl() const;
     Q_INVOKABLE void updateLibraries();
-    Q_INVOKABLE void updateComicsInFolder(QString folderId = "1");
+    Q_INVOKABLE void updateComicsInFolder(QString folderId = QString());
     Q_INVOKABLE void openComic();
     Q_INVOKABLE void closeComic();
     Q_INVOKABLE QString coverImageSource(QString comicHash);
@@ -215,6 +215,7 @@ private:
     QStringList m_folderIds;                  // 顺序
     QHash<QString, QString> m_folderNames;    // folderId -> 显示名
     int m_foldersLibraryId = -1;              // 上面的缓存属于哪个库
+    QString m_currentFolderId = QStringLiteral("1");   // 当前所在文件夹，不传参的刷新用它
 
     QJsonArray m_allComics;      // 全量，用于重新过滤
     QHash<QString, int> m_indexById;   // comicId -> m_allComics 下标，避免线性查找

@@ -77,6 +77,11 @@ AppController::AppController(QObject *parent)
     m_pagedMode = settings.value(QStringLiteral("view/pagedMode"), false).toBool();
     m_pageSize = qBound(1, settings.value(QStringLiteral("view/pageSize"), 100).toInt(), 2000);
 
+    connect(this, &AppController::currentLibraryIdChanged, this, [this](){
+        // 换库时回到该库的根目录
+        m_currentFolderId = QStringLiteral("1");
+    });
+
     connect(this, &AppController::currentComicIdChanged, this, [this](){
         // "selected" is "current"
         // 切到下一本时不要关阅读器，否则会闪一下详情页
@@ -145,6 +150,13 @@ void AppController::updateLibraries()
 
 void AppController::updateComicsInFolder(QString folderId)
 {
+    // 不传参数 = 刷新当前文件夹。下拉刷新、页面可见时的补加载都走无参调用，
+    // 之前默认成 "1"，在子文件夹里刷新会直接跳回 Root。
+    if (folderId.isEmpty()) {
+        folderId = m_currentFolderId;
+    }
+    m_currentFolderId = folderId;
+    qDebug() << "[FOLDER] load folder" << folderId;
     m_restAccessManager->get(apiFactory().createRequest(QString("library/%1/folder/%2/content")
                                                             .arg(m_currentLibraryId).arg(folderId)),
                              this, [=](QRestReply &reply){
