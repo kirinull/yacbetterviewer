@@ -101,49 +101,22 @@ Control {
                 }
             }
 
+            // 设置入口：只在需要时打开列数 / 同步 / 服务地址，低频操作放溢出菜单位
             ToolButton {
-                id: shelfMenu
-                anchors.left: shelfBack.right
-                anchors.verticalCenter: parent.verticalCenter
-                implicitWidth: Theme.iconButtonSize
-                implicitHeight: Theme.iconButtonSize
-                padding: 0
-                onClicked: shelfDrawer.open()
-
-                // 手绘三横线：字体没有 ☰ 字形时会变方框
-                contentItem: Item {
-                    implicitWidth: 20
-                    implicitHeight: 16
-                    Column {
-                        anchors.centerIn: parent
-                        spacing: 4
-                        Repeater {
-                            model: 3
-                            Rectangle {
-                                width: 20
-                                height: 2
-                                radius: 1
-                                color: Theme.onSurface
-                            }
-                        }
-                    }
-                }
-            }
-
-            ToolButton {
-                id: shelfSort
+                id: shelfMore
                 anchors.right: parent.right
                 anchors.rightMargin: Theme.spaceXs
                 anchors.verticalCenter: parent.verticalCenter
                 implicitWidth: Theme.iconButtonSize
                 implicitHeight: Theme.iconButtonSize
                 padding: 0
-                onClicked: sortMenu.open()
+                onClicked: settingsSheet.open()
                 contentItem: Label {
                     anchors.fill: parent
-                    text: "排序"
-                    font.pixelSize: Theme.fontSizeLabelSmall
-                    color: Theme.onSurfaceVariant
+                    text: "⋯"
+                    font.pixelSize: Theme.fontSizeTitle
+                    font.weight: Font.Medium
+                    color: Theme.onSurface
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                 }
@@ -151,7 +124,7 @@ Control {
 
             ToolButton {
                 id: shelfBookmarks
-                anchors.right: shelfSort.left
+                anchors.right: shelfMore.left
                 anchors.verticalCenter: parent.verticalCenter
                 implicitWidth: Theme.iconButtonSize
                 implicitHeight: Theme.iconButtonSize
@@ -168,7 +141,7 @@ Control {
             }
 
             ColumnLayout {
-                anchors.left: shelfMenu.right
+                anchors.left: shelfBack.right
                 anchors.right: shelfBookmarks.left
                 anchors.leftMargin: Theme.spaceXs
                 anchors.rightMargin: Theme.spaceXs
@@ -194,107 +167,165 @@ Control {
         }
 
         // ---------------- 搜索（Material 胶囊搜索栏，48dp） ----------------
-        Rectangle {
+        RowLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: Theme.touchTarget
             Layout.leftMargin: Theme.pagePadding
             Layout.rightMargin: Theme.pagePadding
             Layout.topMargin: Theme.spaceXs
             Layout.bottomMargin: Theme.spaceS
-            radius: Theme.touchTarget / 2
-            color: Theme.surfaceContainerHigh
+            spacing: Theme.spaceS
 
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: Theme.spaceM
-                anchors.rightMargin: Theme.spaceXs
-                spacing: Theme.spaceS
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: Theme.touchTarget
+                radius: Theme.touchTarget / 2
+                color: Theme.surfaceContainerHigh
 
-                // 手绘放大镜，不依赖字体字形
-                Item {
-                    Layout.preferredWidth: 18
-                    Layout.preferredHeight: 18
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: Theme.spaceM
+                    anchors.rightMargin: Theme.spaceXs
+                    spacing: Theme.spaceS
 
-                    Rectangle {
-                        x: 0; y: 0
-                        width: 13; height: 13
-                        radius: 6.5
-                        color: "transparent"
-                        border.width: 1.6
-                        border.color: Theme.onSurfaceVariant
+                    // 手绘放大镜，不依赖字体字形
+                    Item {
+                        Layout.preferredWidth: 18
+                        Layout.preferredHeight: 18
+
+                        Rectangle {
+                            x: 0; y: 0
+                            width: 13; height: 13
+                            radius: 6.5
+                            color: "transparent"
+                            border.width: 1.6
+                            border.color: Theme.onSurfaceVariant
+                        }
+                        Rectangle {
+                            x: 11; y: 12
+                            width: 7; height: 1.6
+                            radius: 1
+                            rotation: 45
+                            color: Theme.onSurfaceVariant
+                        }
                     }
-                    Rectangle {
-                        x: 11; y: 12
-                        width: 7; height: 1.6
-                        radius: 1
-                        rotation: 45
-                        color: Theme.onSurfaceVariant
+
+                    TextField {
+                        id: searchField
+                        Layout.fillWidth: true
+                        padding: 0
+                        leftPadding: 0
+                        rightPadding: 0
+                        background: null
+                        font.pixelSize: Theme.fontSizeBody
+                        color: Theme.onSurface
+                        placeholderText: "搜索书名或作者"
+                        placeholderTextColor: Theme.onSurfaceVariant
+                        selectByMouse: true
+                        onTextChanged: filterDebounce.restart()
+
+                        Timer {
+                            id: filterDebounce
+                            interval: 250
+                            onTriggered: Novel.filter = searchField.text
+                        }
+                    }
+
+                    AbstractButton {
+                        visible: searchField.text !== ""
+                        implicitWidth: 32
+                        implicitHeight: 32
+                        padding: 0
+                        background: null
+                        onClicked: {
+                            searchField.text = ""
+                            Novel.filter = ""
+                        }
+                        contentItem: Text {
+                            anchors.centerIn: parent
+                            text: "×"
+                            font.pixelSize: Theme.fontSizeTitle
+                            color: Theme.onSurfaceVariant
+                        }
                     }
                 }
+            }
 
-                TextField {
-                    id: searchField
-                    Layout.fillWidth: true
-                    padding: 0
-                    leftPadding: 0
-                    rightPadding: 0
-                    background: null
-                    font.pixelSize: Theme.fontSizeBody
-                    color: Theme.onSurface
-                    placeholderText: "搜索书名或作者"
-                    placeholderTextColor: Theme.onSurfaceVariant
-                    selectByMouse: true
-                    onTextChanged: filterDebounce.restart()
+            // 筛选入口：与胶囊并列的独立 56×48 触控区。
+            // 搜索栏在屏幕上方本来就不属于拇指热区，这里只做入口，
+            // 真正要逐层挑选的目录树放到从底部升起的面板里。
+            AbstractButton {
+                id: filterEntry
+                Layout.preferredWidth: 64
+                Layout.preferredHeight: Theme.touchTarget
+                padding: 0
+                // 底色跟胶囊同级，视觉上算同一组控件
+                background: Rectangle {
+                    radius: Theme.touchTarget / 2
+                    color: Theme.surfaceContainerHigh
+                }
+                onClicked: filterSheet.open()
 
-                    Timer {
-                        id: filterDebounce
-                        interval: 250
-                        onTriggered: Novel.filter = searchField.text
-                    }
+                // 文字用 Label 铺满再对齐居中：交给 Row + anchors.centerIn
+                // 会被 Control 的 contentItem 定位规则挤到顶部
+                contentItem: Label {
+                    anchors.fill: parent
+                    text: "筛选"
+                    font.pixelSize: Theme.fontSizeLabelSmall
+                    font.weight: page.hasFilter ? Font.Medium : Font.Normal
+                    color: page.hasFilter ? Theme.primary : Theme.onSurfaceVariant
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
                 }
 
-                ToolButton {
-                    visible: searchField.text !== ""
-                    implicitWidth: Theme.touchTarget
-                    implicitHeight: Theme.touchTarget
-                    padding: 0
-                    contentItem: Text {
-                        anchors.centerIn: parent
-                        text: "×"
-                        font.pixelSize: Theme.fontSizeTitle
-                        color: Theme.onSurfaceVariant
-                    }
-                    onClicked: {
-                        searchField.text = ""
-                        Novel.filter = ""
-                    }
+                // 有筛选生效时右上角挂一个小圆点当徽标
+                Rectangle {
+                    visible: page.hasFilter
+                    width: 6
+                    height: 6
+                    radius: 3
+                    color: Theme.primary
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.rightMargin: 12
+                    anchors.topMargin: 9
                 }
             }
         }
 
-        // ---------------- 视图与筛选 ----------------
-        ListView {
+        // ---------------- 视图切换 ----------------
+        // 用 Flickable + Row 而不是横向 ListView：高度由我们自己给，
+        // ColumnLayout 不会把它压扁（ListView 被挤压时会把下面一行顶上来）。
+        Flickable {
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.chipHeight
+            Layout.minimumHeight: Theme.chipHeight
             Layout.leftMargin: Theme.pagePadding
             Layout.rightMargin: Theme.pagePadding
             Layout.bottomMargin: Theme.spaceS
-            orientation: ListView.Horizontal
-            clip: true
-            spacing: Theme.spaceS
+            contentWidth: shelfViews.implicitWidth
+            contentHeight: Theme.chipHeight
+            flickableDirection: Flickable.HorizontalFlick
             boundsBehavior: Flickable.StopAtBounds
 
-            model: [
-                { key: "all", label: page.hasFilter ? "全部" : "全部 " + Novel.totalCount },
-                { key: "favorites", label: "收藏 " + Novel.favoriteCount },
-                { key: "finished", label: "已读完 " + Novel.finishedCount }
-            ]
+            Row {
+                id: shelfViews
+                spacing: Theme.spaceS
 
-            delegate: AppChip {
-                required property var modelData
-                text: modelData.label
-                selected: Novel.listView === modelData.key
-                onClicked: Novel.listView = modelData.key
+                AppChip {
+                    text: page.hasFilter ? "全部" : "全部 " + Novel.totalCount
+                    selected: Novel.listView === "all"
+                    onClicked: Novel.listView = "all"
+                }
+                AppChip {
+                    text: "收藏 " + Novel.favoriteCount
+                    selected: Novel.listView === "favorites"
+                    onClicked: Novel.listView = "favorites"
+                }
+                AppChip {
+                    text: "已读完 " + Novel.finishedCount
+                    selected: Novel.listView === "finished"
+                    onClicked: Novel.listView = "finished"
+                }
             }
         }
 
@@ -602,151 +633,317 @@ Control {
         }
     }
 
-    // ---------------- 排序菜单 ----------------
-    AppMenu {
-        id: sortMenu
+    // ---------------- 筛选底部弹层：目录 / 作者 / 系列 ----------------
+    // 目录是“浏览/选择”操作，放在左抽屉既挤占阅读宽度，也不符合单手可达；
+    // 改成从底部弹出的半屏面板：拇指可达、点一下就收起、不打断书架位置。
+    Popup {
+        id: filterSheet
         parent: page
-
-        x: page.width - width - Theme.spaceS
-        y: Theme.appBarHeight + Theme.spaceS
-
-        entries: [
-            { text: "最近添加", value: "added", checked: Novel.sort === "added" },
-            { text: "名称 A-Z", value: "title", checked: Novel.sort === "title" },
-            { text: "作者 A-Z", value: "author", checked: Novel.sort === "author" },
-            { text: "目录顺序", value: "folder", checked: Novel.sort === "folder" },
-            { text: "章节数多到少", value: "chapters", checked: Novel.sort === "chapters" },
-            { text: "体积大到小", value: "size", checked: Novel.sort === "size" },
-            { separator: true },
-            { text: "随机洗牌", value: "random", checked: Novel.sort === "random" }
-        ]
-
-        onActivated: function(value) {
-            Novel.sort = value
-            Novel.refresh()
-        }
-    }
-
-    // ---------------- 侧边抽屉：目录 / 作者 / 显示 / 同步 ----------------
-    Drawer {
-        id: shelfDrawer
-        width: Math.min(Theme.drawerWidth, page.width * 0.86)
-        height: page.height
+        width: page.width
+        height: Math.min(page.height * 0.72, 620)
+        x: 0
+        y: page.height - height
         modal: true
-        interactive: true
+        dim: true
+        focus: true
+        closePolicy: Popup.CloseOnPressOutside | Popup.CloseOnEscape
 
         background: Rectangle {
             color: Theme.surfaceContainerLow
+            topLeftRadius: Theme.radiusL
             topRightRadius: Theme.radiusL
-            bottomRightRadius: Theme.radiusL
         }
 
-        ColumnLayout {
-            anchors.fill: parent
+        property int tab: 0   // 0 目录 / 1 作者 / 2 系列
+
+        contentItem: ColumnLayout {
             spacing: 0
 
-            Item {
-                Layout.fillWidth: true
-                Layout.preferredHeight: Theme.appBarHeight
-
-                Label {
-                    anchors.left: parent.left
-                    anchors.leftMargin: Theme.pagePadding
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "小说书架"
-                    font.pixelSize: Theme.fontSizeTitleLarge
-                    font.weight: Font.Medium
-                    color: Theme.onSurface
-                }
-            }
-
-            Label {
-                Layout.leftMargin: Theme.pagePadding
-                Layout.bottomMargin: Theme.spaceXs
-                text: "目录"
-                font.pixelSize: Theme.fontSizeLabelSmall
-                color: Theme.onSurfaceVariant
-            }
-
-            ListView {
-                id: folderList
-                Layout.fillWidth: true
-                Layout.preferredHeight: Math.min(contentHeight, page.height * 0.42)
-                clip: true
-                model: Novel.foldersModel
-                boundsBehavior: Flickable.StopAtBounds
-
-                delegate: ItemDelegate {
-                    width: folderList.width
-                    height: Theme.listItemHeight
-                    leftPadding: Theme.pagePadding + model.depth * Theme.spaceL
-                    rightPadding: Theme.pagePadding
-                    highlighted: Novel.folderFilter === model.id
-
-                    onClicked: {
-                        Novel.folderFilter = model.id
-                        shelfDrawer.close()
-                    }
-
-                    contentItem: RowLayout {
-                        spacing: Theme.spaceS
-
-                        Label {
-                            Layout.fillWidth: true
-                            text: model.title
-                            font.pixelSize: Theme.fontSizeBody
-                            font.weight: Novel.folderFilter === model.id ? Font.Medium : Font.Normal
-                            color: Novel.folderFilter === model.id ? Theme.primary : Theme.onSurface
-                            elide: Text.ElideRight
-                        }
-                        Label {
-                            text: String(model.count)
-                            font.pixelSize: Theme.fontSizeCaption
-                            color: Theme.onSurfaceVariant
-                        }
-                    }
-                }
-            }
-
+            // 拖动条
             Rectangle {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 1
-                Layout.leftMargin: Theme.pagePadding
-                Layout.rightMargin: Theme.pagePadding
+                Layout.alignment: Qt.AlignHCenter
+                Layout.topMargin: Theme.spaceS
+                width: 36
+                height: 4
+                radius: 2
                 color: Theme.outlineVariant
             }
 
-            ItemDelegate {
+            RowLayout {
                 Layout.fillWidth: true
-                Layout.preferredHeight: Theme.listItemHeight
-                leftPadding: Theme.pagePadding
-                rightPadding: Theme.pagePadding
-                onClicked: {
-                    shelfDrawer.close()
-                    authorPopup.open()
-                }
+                Layout.leftMargin: Theme.pagePadding
+                Layout.rightMargin: Theme.pagePadding
+                Layout.topMargin: Theme.spaceM
+                spacing: Theme.spaceS
 
-                contentItem: RowLayout {
-                    spacing: Theme.spaceS
-                    Label {
-                        Layout.fillWidth: true
-                        text: Novel.authorFilter === "" ? "按作者筛选" : "作者：" + Novel.authorFilter
-                        font.pixelSize: Theme.fontSizeBody
-                        color: Theme.onSurface
-                        elide: Text.ElideRight
-                    }
-                    Label {
-                        text: "›"
-                        font.pixelSize: Theme.fontSizeTitle
-                        color: Theme.onSurfaceVariant
+                Label {
+                    Layout.fillWidth: true
+                    text: "筛选"
+                    font.pixelSize: Theme.fontSizeTitle
+                    font.weight: Font.Medium
+                    color: Theme.onSurface
+                }
+                AppChip {
+                    visible: page.hasFilter
+                    text: "清除全部"
+                    onClicked: {
+                        Novel.folderFilter = ""
+                        Novel.seriesFilter = ""
+                        Novel.authorFilter = ""
+                        Novel.filter = ""
+                        page.savedY = 0
                     }
                 }
             }
 
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.leftMargin: Theme.pagePadding
+                Layout.rightMargin: Theme.pagePadding
+                Layout.topMargin: Theme.spaceS
+                spacing: Theme.spaceS
+
+                AppChip {
+                    text: "目录"
+                    selected: filterSheet.tab === 0
+                    onClicked: filterSheet.tab = 0
+                }
+                AppChip {
+                    text: "作者"
+                    selected: filterSheet.tab === 1
+                    onClicked: filterSheet.tab = 1
+                }
+                AppChip {
+                    text: "系列"
+                    selected: filterSheet.tab === 2
+                    onClicked: filterSheet.tab = 2
+                }
+                AppChip {
+                    text: "排序"
+                    selected: filterSheet.tab === 3
+                    onClicked: filterSheet.tab = 3
+                }
+                Item { Layout.fillWidth: true }
+            }
+
+            StackLayout {
+                currentIndex: filterSheet.tab
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.topMargin: Theme.spaceS
+                Layout.bottomMargin: Theme.spaceS
+
+                // 目录树
+                ListView {
+                    clip: true
+                    model: Novel.foldersModel
+                    boundsBehavior: Flickable.StopAtBounds
+
+                    delegate: ItemDelegate {
+                        width: ListView.view.width
+                        height: Theme.listItemCompact
+                        leftPadding: Theme.pagePadding + model.depth * Theme.spaceL
+                        rightPadding: Theme.pagePadding
+                        highlighted: Novel.folderFilter === model.id
+                        background: Rectangle {
+                            color: parent.highlighted ? Theme.secondaryContainer : "transparent"
+                        }
+                        onClicked: {
+                            Novel.folderFilter = model.id
+                            filterSheet.close()
+                        }
+
+                        contentItem: RowLayout {
+                            spacing: Theme.spaceS
+                            Label {
+                                Layout.fillWidth: true
+                                text: model.title
+                                font.pixelSize: Theme.fontSizeBody
+                                font.weight: Novel.folderFilter === model.id ? Font.Medium : Font.Normal
+                                color: Novel.folderFilter === model.id ? Theme.primary : Theme.onSurface
+                                elide: Text.ElideRight
+                            }
+                            Label {
+                                text: String(model.count)
+                                font.pixelSize: Theme.fontSizeCaption
+                                color: Theme.onSurfaceVariant
+                            }
+                        }
+                    }
+                }
+
+                // 作者
+                ListView {
+                    clip: true
+                    model: Novel.authorsModel
+                    boundsBehavior: Flickable.StopAtBounds
+
+                    delegate: ItemDelegate {
+                        width: ListView.view.width
+                        height: Theme.listItemCompact
+                        leftPadding: Theme.pagePadding
+                        rightPadding: Theme.pagePadding
+                        highlighted: Novel.authorFilter === model.title
+                        background: Rectangle {
+                            color: parent.highlighted ? Theme.secondaryContainer : "transparent"
+                        }
+                        onClicked: {
+                            Novel.authorFilter = model.title
+                            filterSheet.close()
+                        }
+
+                        contentItem: RowLayout {
+                            spacing: Theme.spaceS
+                            Label {
+                                Layout.fillWidth: true
+                                text: model.title
+                                font.pixelSize: Theme.fontSizeBody
+                                color: Novel.authorFilter === model.title ? Theme.primary : Theme.onSurface
+                                elide: Text.ElideRight
+                            }
+                            Label {
+                                text: String(model.count)
+                                font.pixelSize: Theme.fontSizeCaption
+                                color: Theme.onSurfaceVariant
+                            }
+                        }
+                    }
+                }
+
+                // 系列
+                ListView {
+                    clip: true
+                    model: Novel.seriesModel
+                    boundsBehavior: Flickable.StopAtBounds
+
+                    delegate: ItemDelegate {
+                        width: ListView.view.width
+                        height: Theme.listItemCompact
+                        leftPadding: Theme.pagePadding
+                        rightPadding: Theme.pagePadding
+                        highlighted: Novel.seriesFilter === model.title
+                        background: Rectangle {
+                            color: parent.highlighted ? Theme.secondaryContainer : "transparent"
+                        }
+                        onClicked: {
+                            Novel.seriesFilter = model.title
+                            filterSheet.close()
+                        }
+
+                        contentItem: RowLayout {
+                            spacing: Theme.spaceS
+                            Label {
+                                Layout.fillWidth: true
+                                text: model.title
+                                font.pixelSize: Theme.fontSizeBody
+                                color: Novel.seriesFilter === model.title ? Theme.primary : Theme.onSurface
+                                elide: Text.ElideRight
+                            }
+                            Label {
+                                text: String(model.count)
+                                font.pixelSize: Theme.fontSizeCaption
+                                color: Theme.onSurfaceVariant
+                            }
+                        }
+                    }
+                }
+                // 排序
+                ListView {
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    model: [
+                        { key: "added", label: "最近添加" },
+                        { key: "title", label: "名称 A-Z" },
+                        { key: "author", label: "作者 A-Z" },
+                        { key: "folder", label: "目录顺序" },
+                        { key: "chapters", label: "章节数多到少" },
+                        { key: "size", label: "体积大到小" },
+                        { key: "random", label: "随机洗牌" }
+                    ]
+
+                    delegate: ItemDelegate {
+                        required property var modelData
+                        width: ListView.view.width
+                        height: Theme.listItemCompact
+                        leftPadding: Theme.pagePadding
+                        rightPadding: Theme.pagePadding
+                        highlighted: Novel.sort === modelData.key
+                        background: Rectangle {
+                            color: parent.highlighted ? Theme.secondaryContainer : "transparent"
+                        }
+                        onClicked: {
+                            Novel.sort = modelData.key
+                            Novel.refresh()
+                            filterSheet.close()
+                        }
+
+                        contentItem: RowLayout {
+                            spacing: Theme.spaceS
+                            Label {
+                                Layout.fillWidth: true
+                                text: modelData.label
+                                font.pixelSize: Theme.fontSizeBody
+                                color: Novel.sort === modelData.key ? Theme.primary : Theme.onSurface
+                            }
+                            Label {
+                                visible: Novel.sort === modelData.key
+                                text: "✓"
+                                font.pixelSize: Theme.fontSizeBody
+                                color: Theme.primary
+                            }
+                        }
+                    }
+                }
+
+            }
+        }
+    }
+
+    // ---------------- 设置底部弹层：列数 / 同步 / 服务地址 ----------------
+    Popup {
+        id: settingsSheet
+        parent: page
+        width: page.width
+        // 内容多少决定高度，最多占屏幕七成
+        height: Math.min(contentItem.implicitHeight, page.height * 0.7)
+        x: 0
+        y: page.height - height
+        modal: true
+        dim: true
+        focus: true
+        closePolicy: Popup.CloseOnPressOutside | Popup.CloseOnEscape
+
+        background: Rectangle {
+            color: Theme.surfaceContainerLow
+            topLeftRadius: Theme.radiusL
+            topRightRadius: Theme.radiusL
+        }
+
+        contentItem: ColumnLayout {
+            spacing: 0
+
+            Rectangle {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.topMargin: Theme.spaceS
+                width: 36
+                height: 4
+                radius: 2
+                color: Theme.outlineVariant
+            }
+
             Label {
                 Layout.leftMargin: Theme.pagePadding
-                Layout.topMargin: Theme.spaceS
-                text: "列数"
+                Layout.topMargin: Theme.spaceM
+                text: "显示与连接"
+                font.pixelSize: Theme.fontSizeTitle
+                font.weight: Font.Medium
+                color: Theme.onSurface
+            }
+
+            Label {
+                Layout.leftMargin: Theme.pagePadding
+                Layout.topMargin: Theme.spaceM
+                text: "每行本数"
                 font.pixelSize: Theme.fontSizeLabelSmall
                 color: Theme.onSurfaceVariant
             }
@@ -771,8 +968,7 @@ Control {
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 1
-                Layout.topMargin: Theme.spaceM
-                Layout.bottomMargin: Theme.spaceS
+                Layout.topMargin: Theme.spaceL
                 Layout.leftMargin: Theme.pagePadding
                 Layout.rightMargin: Theme.pagePadding
                 color: Theme.outlineVariant
@@ -783,28 +979,19 @@ Control {
                 Layout.preferredHeight: Theme.listItemHeight
                 leftPadding: Theme.pagePadding
                 rightPadding: Theme.pagePadding
-                onClicked: {
-                    Sync.pullNow()
-                    shelfDrawer.close()
-                }
+                onClicked: Sync.pullNow()
 
                 contentItem: RowLayout {
                     spacing: Theme.spaceS
                     Label {
                         Layout.fillWidth: true
-                        text: {
-                            // 依赖 state，同步状态变化时文本跟着刷新
-                            const _ = Sync.state
-                            return "同步：" + Sync.statusSummary()
-                        }
+                        text: "同步：" + Sync.statusText
                         font.pixelSize: Theme.fontSizeLabelSmall
                         color: Theme.onSurfaceVariant
                         elide: Text.ElideRight
-                        maximumLineCount: 2
-                        wrapMode: Text.Wrap
                     }
                     Label {
-                        text: "同步"
+                        text: "立即同步"
                         font.pixelSize: Theme.fontSizeLabelSmall
                         color: Theme.primary
                     }
@@ -817,7 +1004,7 @@ Control {
                 leftPadding: Theme.pagePadding
                 rightPadding: Theme.pagePadding
                 onClicked: {
-                    shelfDrawer.close()
+                    settingsSheet.close()
                     serverDialog.open()
                 }
 
@@ -833,86 +1020,13 @@ Control {
                         font.pixelSize: Theme.fontSizeCaption
                         color: Theme.onSurfaceVariant
                         elide: Text.ElideMiddle
-                        Layout.maximumWidth: 150
+                        Layout.maximumWidth: 180
                     }
                 }
             }
 
-            Item { Layout.preferredHeight: Theme.spaceM }
-        }
-    }
-
-    // ---------------- 作者筛选 ----------------
-    Popup {
-        id: authorPopup
-        width: Math.min(360, page.width - Theme.pagePadding * 2)
-        height: Math.min(page.height * 0.7, 520)
-        x: Math.round((page.width - width) / 2)
-        y: Math.round((page.height - height) / 2)
-        modal: true
-        dim: true
-        closePolicy: Popup.CloseOnPressOutside | Popup.CloseOnEscape
-
-        background: Rectangle {
-            radius: Theme.radiusM
-            color: Theme.surfaceContainerLow
-            border.width: 1
-            border.color: Theme.outlineVariant
-        }
-
-        contentItem: ColumnLayout {
-            spacing: 0
-
-            ItemDelegate {
-                Layout.fillWidth: true
-                Layout.preferredHeight: Theme.listItemHeight
-                leftPadding: Theme.pagePadding
-                rightPadding: Theme.pagePadding
-                onClicked: {
-                    Novel.authorFilter = ""
-                    authorPopup.close()
-                }
-
-                contentItem: Label {
-                    text: "全部作者"
-                    font.pixelSize: Theme.fontSizeBody
-                    color: Novel.authorFilter === "" ? Theme.primary : Theme.onSurface
-                }
-            }
-
-            ListView {
-                clip: true
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                model: Novel.authorsModel
-                boundsBehavior: Flickable.StopAtBounds
-
-                delegate: ItemDelegate {
-                    width: ListView.view.width
-                    height: Theme.listItemHeight
-                    leftPadding: Theme.pagePadding
-                    rightPadding: Theme.pagePadding
-                    onClicked: {
-                        Novel.authorFilter = model.title
-                        authorPopup.close()
-                    }
-
-                    contentItem: RowLayout {
-                        spacing: Theme.spaceS
-                        Label {
-                            Layout.fillWidth: true
-                            text: model.title
-                            font.pixelSize: Theme.fontSizeBody
-                            color: Novel.authorFilter === model.title ? Theme.primary : Theme.onSurface
-                            elide: Text.ElideRight
-                        }
-                        Label {
-                            text: String(model.count)
-                            font.pixelSize: Theme.fontSizeCaption
-                            color: Theme.onSurfaceVariant
-                        }
-                    }
-                }
+            Item {
+                Layout.preferredHeight: Theme.spaceS
             }
         }
     }

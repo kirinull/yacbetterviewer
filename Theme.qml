@@ -74,6 +74,8 @@ QtObject {
     readonly property int buttonHeight: 48
     readonly property int fieldHeight: 56
     readonly property int listItemHeight: 64
+    // 选择器类列表（筛选项、单选项）用紧凑行高，一屏能放更多条目
+    readonly property int listItemCompact: 52
     readonly property int avatarSize: 40
     readonly property int chipHeight: 32
     readonly property int iconButtonSize: 48
