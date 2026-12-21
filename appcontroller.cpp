@@ -81,6 +81,8 @@ AppController::AppController(QObject *parent)
     connect(this, &AppController::currentLibraryIdChanged, this, [this](){
         // 换库时回到该库的根目录
         m_currentFolderId = QStringLiteral("1");
+    m_crumbIds = {QStringLiteral("1")};
+    m_crumbNames = {QStringLiteral("全部")};
     });
 
     connect(this, &AppController::currentComicIdChanged, this, [this](){
@@ -269,6 +271,79 @@ void AppController::updateLibraries()
     });
 }
 
+QVariantList AppController::folderCrumbs() const
+{
+    QVariantList out;
+    out.reserve(m_crumbIds.size());
+    for (int i = 0; i < m_crumbIds.size(); ++i) {
+        QVariantMap crumb;
+        crumb.insert(QStringLiteral("id"), m_crumbIds.at(i));
+        crumb.insert(QStringLiteral("name"), m_crumbNames.at(i));
+        out.append(crumb);
+    }
+    return out;
+}
+
+QString AppController::currentFolderName() const
+{
+    return m_crumbNames.isEmpty() ? QString() : m_crumbNames.last();
+}
+
+bool AppController::canGoUpFolder() const
+{
+    return m_crumbIds.size() > 1;
+}
+
+QString AppController::libraryName(int libraryId) const
+{
+    for (int row = 0; row < m_librariesModel->rowCount(); ++row) {
+        const QModelIndex idx = m_librariesModel->index(row, 0);
+        if (m_librariesModel->data(idx, LibraryItem::IdRole).toInt() == libraryId) {
+            return m_librariesModel->data(idx, Qt::DisplayRole).toString();
+        }
+    }
+    return QStringLiteral("全部");
+}
+
+void AppController::resetFolderPathToRoot()
+{
+    m_crumbIds = {QStringLiteral("1")};
+    m_crumbNames = {libraryName(m_currentLibraryId)};
+    m_currentFolderId = QStringLiteral("1");
+    emit folderPathChanged();
+}
+
+void AppController::openFolder(const QString &folderId, const QString &name)
+{
+    if (folderId.isEmpty() || folderId == m_currentFolderId) {
+        return;
+    }
+    m_crumbIds.append(folderId);
+    m_crumbNames.append(name);
+    emit folderPathChanged();
+    updateComicsInFolder(folderId);
+}
+
+void AppController::goToCrumb(int index)
+{
+    if (index < 0 || index >= m_crumbIds.size() - 1) {
+        return;   // 越界或者点的就是当前层
+    }
+    const QString id = m_crumbIds.at(index);
+    m_crumbIds.resize(index + 1);
+    m_crumbNames.resize(index + 1);
+    emit folderPathChanged();
+    updateComicsInFolder(id);
+}
+
+void AppController::goUpFolder()
+{
+    if (m_crumbIds.size() <= 1) {
+        return;
+    }
+    goToCrumb(m_crumbIds.size() - 2);
+}
+
 void AppController::updateComicsInFolder(QString folderId)
 {
     // 不传参数 = 刷新当前文件夹。下拉刷新、页面可见时的补加载都走无参调用，
@@ -285,14 +360,15 @@ void AppController::updateComicsInFolder(QString folderId)
             std::optional<QJsonDocument> libraries = reply.readJson();
             if (libraries && !(*libraries).isEmpty() && (*libraries).isArray()) {
                 const QJsonArray array = (*libraries).array();
-                // 抽屉里的文件夹列表跨请求累积：
-                // 进入子文件夹时只换漫画，不动已知文件夹，
-                // 否则同级文件夹（这次响应里没有）会从抽屉里消失。
+                // 文件夹列表只装「当前目录的子文件夹」。
+                // 以前是跨请求累积，进几层以后侧边栏里混着各层兄弟目录，
+                // 上百个目录根本翻不动；现在改成逐层进入，每层只看到自己这一层。
                 if (m_foldersLibraryId != m_currentLibraryId) {
                     m_foldersLibraryId = m_currentLibraryId;
-                    m_folderIds.clear();
-                    m_folderNames.clear();
+                    resetFolderPathToRoot();
                 }
+                m_folderIds.clear();
+                m_folderNames.clear();
 
                 m_allComics = QJsonArray();
                 m_warmedComicId.clear();   // 重新拉数据后之前的预热作废
@@ -310,11 +386,8 @@ void AppController::updateComicsInFolder(QString folderId)
                     }
                 }
 
-                // 用累积的文件夹表重填抽屉（Root 永远是第一项）
+                // 重填子文件夹列表（只含这一层）
                 m_foldersModel->clear();
-                QJsonObject rootObj;
-                rootObj["id"] = "1";
-                m_foldersModel->appendRow(new FolderItem(rootObj, QStringLiteral("Root")));
                 for (const QString & folderId : std::as_const(m_folderIds)) {
                     QJsonObject folderObj;
                     folderObj["id"] = folderId;

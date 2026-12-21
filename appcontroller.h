@@ -30,7 +30,12 @@ public:
     Q_PROPERTY(QString lastErrorMessage MEMBER m_lastErrorMessage NOTIFY lastErrorMessageChanged FINAL)
     Q_PROPERTY(QStandardItemModel * librariesModel MEMBER m_librariesModel CONSTANT FINAL)
     Q_PROPERTY(QStandardItemModel * comicsModel MEMBER m_comicsModel CONSTANT FINAL)
+    // 只包含「当前所在目录的子文件夹」，不再跨请求累积
     Q_PROPERTY(QStandardItemModel * foldersModel MEMBER m_foldersModel CONSTANT FINAL)
+    // 当前目录路径（根 → … → 当前），QML 用它画面包屑
+    Q_PROPERTY(QVariantList folderCrumbs READ folderCrumbs NOTIFY folderPathChanged FINAL)
+    Q_PROPERTY(QString currentFolderName READ currentFolderName NOTIFY folderPathChanged FINAL)
+    Q_PROPERTY(bool canGoUpFolder READ canGoUpFolder NOTIFY folderPathChanged FINAL)
     Q_PROPERTY(QString filterText MEMBER m_filterText NOTIFY filterTextChanged FINAL)
     Q_PROPERTY(int filteredCount MEMBER m_filteredCount NOTIFY filteredCountChanged FINAL)
     Q_PROPERTY(int totalComicCount MEMBER m_totalComicCount NOTIFY totalComicCountChanged FINAL)
@@ -77,6 +82,10 @@ public:
     Q_INVOKABLE QString defaultServerUrl() const;
     Q_INVOKABLE void updateLibraries();
     Q_INVOKABLE void updateComicsInFolder(QString folderId = QString());
+    // 目录按「逐层进入」浏览：openFolder 进子目录，goToCrumb 跳到面包屑某一层，goUpFolder 上一级
+    Q_INVOKABLE void openFolder(const QString &folderId, const QString &name);
+    Q_INVOKABLE void goToCrumb(int index);
+    Q_INVOKABLE void goUpFolder();
     Q_INVOKABLE void openComic();
     Q_INVOKABLE void closeComic();
     Q_INVOKABLE QString coverImageSource(QString comicHash);
@@ -160,6 +169,7 @@ signals:
     void librariesLoaded(int count);
     void connectionStateChanged(ConnectionState newState);
     void currentLibraryIdChanged(int newLibraryId);
+    void folderPathChanged();
     void currentComicIdChanged(QString newComicId);
     void currentComicOpenedChanged(bool opened);
     void lastErrorMessageChanged(QString errorMessage);
@@ -198,8 +208,16 @@ public:
     Q_INVOKABLE void resetCoverCacheStats();
     Q_INVOKABLE void clearCoverCache();
 
+public:
+    QVariantList folderCrumbs() const;
+    QString currentFolderName() const;
+    bool canGoUpFolder() const;
+
 private:
     void repopulateComicsModel();
+    // 换库时把路径重置成新库的根
+    void resetFolderPathToRoot();
+    QString libraryName(int libraryId) const;
     void setupSync();
     void rebuildRandomRanks(bool forceNewSeed);
     // 归零列表位置，仅在重新排列（换排序/随机/列数）时调用
@@ -223,11 +241,14 @@ private:
     QStandardItemModel * m_comicsModel;
     QStandardItemModel * m_foldersModel;
 
-    // 抽屉里的文件夹列表：按库跨请求累积，进子文件夹时不会丢掉同级文件夹
+    // 当前目录的子文件夹（每次加载整体替换），进目录后只看到这一层
     QStringList m_folderIds;                  // 顺序
     QHash<QString, QString> m_folderNames;    // folderId -> 显示名
     int m_foldersLibraryId = -1;              // 上面的缓存属于哪个库
     QString m_currentFolderId = QStringLiteral("1");   // 当前所在文件夹，不传参的刷新用它
+    // 根 → 当前目录，两组长短一致；下标 0 永远是库根
+    QVector<QString> m_crumbIds;
+    QVector<QString> m_crumbNames;
 
     QJsonArray m_allComics;      // 全量，用于重新过滤
     QHash<QString, int> m_indexById;   // comicId -> m_allComics 下标，避免线性查找

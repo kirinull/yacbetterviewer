@@ -7,204 +7,6 @@ import net.blumia.pineapple.comic.reader
 Item {
     id: root
 
-    // ---------------- 文件夹抽屉 ----------------
-    Drawer {
-        id: drawer
-        width: Math.min(Theme.drawerWidth, parent.width * 0.86)
-        height: parent.height
-        modal: true
-        background: Rectangle {
-            color: Theme.surfaceContainerLow
-            topRightRadius: Theme.radiusL
-            bottomRightRadius: Theme.radiusL
-        }
-
-        ColumnLayout {
-            anchors.fill: parent
-            spacing: 0
-
-            Item {
-                Layout.fillWidth: true
-                Layout.preferredHeight: Theme.appBarHeight
-
-                Label {
-                    anchors.left: parent.left
-                    anchors.leftMargin: Theme.pagePadding
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "文件夹"
-                    font.pixelSize: Theme.fontSizeTitleLarge
-                    font.weight: Font.Medium
-                    color: Theme.onSurface
-                }
-            }
-
-            ListView {
-                id: folderList
-                clip: true
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                model: AppController.foldersModel
-                delegate: ItemDelegate {
-                    width: folderList.width
-                    height: Theme.listItemHeight
-                    leftPadding: Theme.pagePadding
-                    rightPadding: Theme.spaceL
-                    onClicked: function() {
-                        AppController.updateComicsInFolder(model.folderId)
-                        drawer.close()
-                    }
-                    contentItem: RowLayout {
-                        spacing: Theme.spaceM
-                        Label {
-                            Layout.fillWidth: true
-                            text: model.display
-                            font.pixelSize: Theme.fontSizeBodyLarge
-                            color: Theme.onSurface
-                            elide: Text.ElideRight
-                        }
-                        Label {
-                            text: "›"
-                            font.pixelSize: Theme.fontSizeTitleLarge
-                            color: Theme.onSurfaceVariant
-                        }
-                    }
-                }
-            }
-
-            Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: 1
-                color: Theme.outlineVariant
-            }
-
-            ItemDelegate {
-                Layout.fillWidth: true
-                height: Theme.listItemHeight
-                leftPadding: Theme.pagePadding
-                rightPadding: Theme.pagePadding
-                text: "选择漫画库"
-                font.pixelSize: Theme.fontSizeBodyLarge
-                onClicked: AppController.selectedLibraryId = -1
-            }
-
-            ItemDelegate {
-                Layout.fillWidth: true
-                height: Theme.listItemHeight
-                leftPadding: Theme.pagePadding
-                rightPadding: Theme.pagePadding
-                text: "小说书架"
-                font.pixelSize: Theme.fontSizeBodyLarge
-                onClicked: {
-                    drawer.close()
-                    Novel.openShelf()
-                }
-            }
-
-            Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: 1
-                color: Theme.outlineVariant
-            }
-
-            Label {
-                Layout.fillWidth: true
-                Layout.leftMargin: Theme.pagePadding
-                Layout.topMargin: Theme.spaceM
-                text: "显示设置"
-                font.pixelSize: Theme.fontSizeTitle
-                font.weight: Font.Medium
-                color: Theme.onSurface
-            }
-
-            // 列数
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.leftMargin: Theme.pagePadding
-                Layout.rightMargin: Theme.pagePadding
-                Layout.topMargin: Theme.spaceS
-                spacing: Theme.spaceS
-
-                Label {
-                    text: "列数"
-                    font.pixelSize: Theme.fontSizeLabel
-                    color: Theme.onSurfaceVariant
-                    Layout.preferredWidth: 44
-                }
-                Repeater {
-                    model: [1, 2, 3, 4]
-                    AppChip {
-                        text: String(modelData)
-                        selected: AppController.columnCount === modelData
-                        onClicked: AppController.columnCount = modelData
-                    }
-                }
-                Item { Layout.fillWidth: true }
-            }
-
-            // 分页开关
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.leftMargin: Theme.pagePadding
-                Layout.rightMargin: Theme.spaceS
-                Layout.topMargin: Theme.spaceS
-                spacing: Theme.spaceS
-
-                Label {
-                    Layout.fillWidth: true
-                    text: "分页浏览"
-                    font.pixelSize: Theme.fontSizeLabel
-                    color: Theme.onSurfaceVariant
-                }
-                Switch {
-                    id: pagedSwitch
-                    Component.onCompleted: checked = AppController.pagedMode
-                    onClicked: AppController.pagedMode = checked
-                }
-            }
-
-            // 每页数量
-            ColumnLayout {
-                visible: AppController.pagedMode
-                Layout.fillWidth: true
-                Layout.leftMargin: Theme.pagePadding
-                Layout.rightMargin: Theme.pagePadding
-                Layout.bottomMargin: Theme.spaceXl
-                spacing: Theme.spaceXs
-
-                Label {
-                    Layout.fillWidth: true
-                    text: `每页 ${AppController.pageSize} 本`
-                    font.pixelSize: Theme.fontSizeLabelSmall
-                    color: Theme.onSurfaceVariant
-                }
-                RowLayout {
-                    spacing: Theme.spaceS
-                    AppChip {
-                        text: "100"
-                        selected: AppController.pageSize === 100
-                        onClicked: AppController.pageSize = 100
-                    }
-                    AppChip {
-                        text: "50"
-                        selected: AppController.pageSize === 50
-                        onClicked: AppController.pageSize = 50
-                    }
-                    AppChip {
-                        text: "20"
-                        selected: AppController.pageSize === 20
-                        onClicked: AppController.pageSize = 20
-                    }
-                    AppChip {
-                        text: "自定义…"
-                        selected: false
-                        onClicked: pageSizeDialog.open()
-                    }
-                    Item { Layout.fillWidth: true }
-                }
-            }
-        }
-    }
-
     // ---------------- 浏览历史面板 ----------------
     Drawer {
         id: historyDrawer
@@ -320,194 +122,194 @@ Item {
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.appBarHeight
 
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: Theme.spaceXs
-                anchors.rightMargin: Theme.spaceXs
-                spacing: Theme.spaceXs
-
-                // 三条横线：打开文件夹导航（手绘，避免字体缺字形变成方框）
-                ToolButton {
-                    implicitWidth: Theme.iconButtonSize
-                    implicitHeight: Theme.iconButtonSize
-                    padding: 0
-                    onClicked: drawer.open()
-
-                    contentItem: Item {
-                        implicitWidth: 20
-                        implicitHeight: 16
-                        Column {
-                            anchors.centerIn: parent
-                            spacing: 4
-                            Repeater {
-                                model: 3
-                                Rectangle {
-                                    width: 20
-                                    height: 2
-                                    radius: 1
-                                    color: Theme.onSurface
-                                }
-                            }
-                        }
-                    }
-                }
-
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 0
-
-                    Label {
-                        Layout.fillWidth: true
-                        text: "漫画"
-                        font.pixelSize: Theme.fontSizeTitleLarge
-                        font.weight: Font.Medium
-                        color: Theme.onSurface
-                        elide: Text.ElideRight
-                    }
-                    Label {
-                        Layout.fillWidth: true
-                        text: `${AppController.filteredCount} / ${AppController.totalComicCount}`
-                        font.pixelSize: Theme.fontSizeLabelSmall
-                        color: Theme.onSurfaceVariant
-                    }
-                }
-
-                // 浏览历史
-                ToolButton {
-                    implicitWidth: Theme.iconButtonSize
-                    implicitHeight: Theme.iconButtonSize
-                    padding: 0
-                    onClicked: historyDrawer.open()
-
-                    contentItem: Item {
-                        implicitWidth: 20
-                        implicitHeight: 20
-                        Rectangle {
-                            anchors.centerIn: parent
-                            width: 16
-                            height: 16
-                            radius: 8
-                            color: "transparent"
-                            border.width: 2
-                            border.color: Theme.onSurface
-                        }
-                        Rectangle {
-                            x: parent.width / 2 - 1
-                            y: 6
-                            width: 2
-                            height: 5
-                            color: Theme.onSurface
-                        }
-                        Rectangle {
-                            x: parent.width / 2
-                            y: parent.height / 2 - 1
-                            width: 4
-                            height: 2
-                            color: Theme.onSurface
-                        }
-                    }
-                }
-
-                // 已看过视图
-                ToolButton {
-                    implicitWidth: Theme.iconButtonSize
-                    implicitHeight: Theme.iconButtonSize
-                    padding: 0
-                    text: "✓"
-                    font.pixelSize: Theme.fontSizeTitle
-                    opacity: AppController.showFinished ? 1.0 : 0.45
-                    onClicked: AppController.setShowFinished(!AppController.showFinished)
-                }
-
-                // 收藏视图
-                ToolButton {
-                    implicitWidth: Theme.iconButtonSize
-                    implicitHeight: Theme.iconButtonSize
-                    padding: 0
-                    text: "★"
-                    font.pixelSize: Theme.fontSizeTitle
-                    opacity: AppController.showFavorites ? 1.0 : 0.45
-                    onClicked: AppController.setShowFavorites(!AppController.showFavorites)
-                }
-
-                // 排序（手绘三横线，避免字体缺字形）
-                ToolButton {
-                    id: sortButton
-                    implicitWidth: Theme.iconButtonSize
-                    implicitHeight: Theme.iconButtonSize
-                    padding: 0
-                    onClicked: sortMenu.open()
-
-                    contentItem: Item {
-                        implicitWidth: 20
-                        implicitHeight: 16
-                        Column {
-                            anchors.centerIn: parent
-                            spacing: 4
-                            Repeater {
-                                model: [18, 13, 8]
-                                Rectangle {
-                                    width: modelData
-                                    height: 2
-                                    radius: 1
-                                    color: Theme.onSurface
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // 搜索栏
-        Item {
-            Layout.fillWidth: true
-            Layout.preferredHeight: Theme.fieldHeight + Theme.spaceM + Theme.spaceXs
-
-            AppTextField {
-                id: searchField
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.leftMargin: Theme.pagePadding
-                anchors.rightMargin: Theme.pagePadding
-                anchors.topMargin: Theme.spaceXs
-                placeholderText: "搜索标题"
-                // 防抖：每敲一个字符就 setFilter 会触发一次全量重建
-                // （clear + 2243 行 appendRow + 排序），打字时肉眼可见掉帧。
-                onTextChanged: filterDebounce.restart()
-
-                Timer {
-                    id: filterDebounce
-                    interval: 180
-                    onTriggered: AppController.setFilter(searchField.text)
-                }
-            }
-        }
-
-        // 作者 / 社团筛选条
-        RowLayout {
-            visible: AppController.authorFilter !== ""
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.pagePadding
-            Layout.rightMargin: Theme.pagePadding
-            Layout.bottomMargin: Theme.spaceS
-            spacing: Theme.spaceS
-
-            AppChip {
-                Layout.fillWidth: true
-                selected: true
-                text: (AppController.authorFilterIsCircle ? "社团 · " : "作者 · ")
-                      + AppController.authorFilter
-                onClicked: AppController.clearAuthorFilter()
-            }
             ToolButton {
+                id: backToLibraries
+                anchors.left: parent.left
+                anchors.leftMargin: Theme.spaceXs
+                anchors.verticalCenter: parent.verticalCenter
                 implicitWidth: Theme.iconButtonSize
                 implicitHeight: Theme.iconButtonSize
                 padding: 0
-                text: "✕"
-                font.pixelSize: Theme.fontSizeTitle
-                onClicked: AppController.clearAuthorFilter()
+                onClicked: AppController.selectedLibraryId = -1
+                contentItem: Label {
+                    anchors.fill: parent
+                    text: "←"
+                    font.pixelSize: Theme.fontSizeTitleLarge
+                    color: Theme.onSurface
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                }
+            }
+
+            ToolButton {
+                id: historyButton
+                anchors.right: parent.right
+                anchors.rightMargin: Theme.spaceXs
+                anchors.verticalCenter: parent.verticalCenter
+                implicitWidth: Theme.iconButtonSize
+                implicitHeight: Theme.iconButtonSize
+                padding: 0
+                onClicked: historyDrawer.open()
+
+                contentItem: Item {
+                    implicitWidth: 20
+                    implicitHeight: 20
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: 16
+                        height: 16
+                        radius: 8
+                        color: "transparent"
+                        border.width: 2
+                        border.color: Theme.onSurface
+                    }
+                    Rectangle {
+                        x: parent.width / 2 - 1
+                        y: 6
+                        width: 2
+                        height: 5
+                        color: Theme.onSurface
+                    }
+                    Rectangle {
+                        x: parent.width / 2
+                        y: parent.height / 2 - 1
+                        width: 4
+                        height: 2
+                        color: Theme.onSurface
+                    }
+                }
+            }
+
+            ColumnLayout {
+                anchors.left: backToLibraries.right
+                anchors.leftMargin: Theme.spaceXs
+                anchors.right: historyButton.left
+                anchors.rightMargin: Theme.spaceXs
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 0
+
+                Label {
+                    Layout.fillWidth: true
+                    text: "漫画"
+                    font.pixelSize: Theme.fontSizeTitleLarge
+                    font.weight: Font.Medium
+                    color: Theme.onSurface
+                    elide: Text.ElideRight
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: AppController.currentFolderName + " · "
+                          + AppController.filteredCount + " / " + AppController.totalComicCount
+                    font.pixelSize: Theme.fontSizeLabelSmall
+                    color: Theme.onSurfaceVariant
+                    elide: Text.ElideRight
+                }
+            }
+        }
+
+        // 搜索 + 筛选入口
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.pagePadding
+            Layout.rightMargin: Theme.pagePadding
+            Layout.topMargin: Theme.spaceXs
+            Layout.bottomMargin: Theme.spaceS
+            spacing: Theme.spaceS
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: Theme.touchTarget
+                radius: Theme.touchTarget / 2
+                color: Theme.surfaceContainerHigh
+
+                AppTextField {
+                    id: searchField
+                    anchors.fill: parent
+                    anchors.leftMargin: Theme.spaceL
+                    anchors.rightMargin: Theme.spaceL
+                    background: null
+                    placeholderText: "搜索标题"
+                    // 防抖：每敲一个字符就 setFilter 会触发一次全量重建
+                    onTextChanged: filterDebounce.restart()
+
+                    Timer {
+                        id: filterDebounce
+                        interval: 180
+                        onTriggered: AppController.setFilter(searchField.text)
+                    }
+                }
+            }
+
+            AbstractButton {
+                id: filterEntry
+                Layout.preferredWidth: 64
+                Layout.preferredHeight: Theme.touchTarget
+                padding: 0
+                background: Rectangle {
+                    radius: Theme.touchTarget / 2
+                    color: Theme.surfaceContainerHigh
+                }
+                onClicked: folderSheet.open()
+
+                contentItem: Label {
+                    anchors.fill: parent
+                    text: "筛选"
+                    font.pixelSize: Theme.fontSizeLabelSmall
+                    font.weight: (AppController.authorFilter !== "" || AppController.showFinished
+                                  || AppController.showFavorites) ? Font.Medium : Font.Normal
+                    color: (AppController.authorFilter !== "" || AppController.showFinished
+                            || AppController.showFavorites) ? Theme.primary : Theme.onSurfaceVariant
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                }
+            }
+        }
+
+        // 视图与筛选 chips
+        Flickable {
+            Layout.fillWidth: true
+            Layout.preferredHeight: Theme.chipHeight
+            Layout.minimumHeight: Theme.chipHeight
+            Layout.leftMargin: Theme.pagePadding
+            Layout.rightMargin: Theme.pagePadding
+            Layout.bottomMargin: Theme.spaceS
+            contentWidth: comicViews.implicitWidth
+            contentHeight: Theme.chipHeight
+            flickableDirection: Flickable.HorizontalFlick
+            boundsBehavior: Flickable.StopAtBounds
+
+            Row {
+                id: comicViews
+                spacing: Theme.spaceS
+
+                AppChip {
+                    visible: AppController.canGoUpFolder
+                    text: "↑ " + (AppController.folderCrumbs.length > 1
+                                  ? AppController.folderCrumbs[AppController.folderCrumbs.length - 2].name
+                                  : "")
+                    onClicked: AppController.goUpFolder()
+                }
+                AppChip {
+                    text: AppController.showFavorites
+                          ? "收藏 " + AppController.favoriteCount + " ✓"
+                          : "收藏 " + AppController.favoriteCount
+                    selected: AppController.showFavorites
+                    onClicked: AppController.setShowFavorites(!AppController.showFavorites)
+                }
+                AppChip {
+                    text: AppController.showFinished
+                          ? "已看过 " + AppController.finishedCount + " ✓"
+                          : "已看过 " + AppController.finishedCount
+                    selected: AppController.showFinished
+                    onClicked: AppController.setShowFinished(!AppController.showFinished)
+                }
+                AppChip {
+                    visible: AppController.authorFilter !== ""
+                    selected: true
+                    text: (AppController.authorFilterIsCircle ? "社团 · " : "作者 · ")
+                          + AppController.authorFilter + "  ×"
+                    onClicked: AppController.clearAuthorFilter()
+                }
             }
         }
 
@@ -590,7 +392,9 @@ Item {
             }
 
             cellWidth: width / Math.max(AppController.columnCount, 1)
-            cellHeight: cellWidth * Theme.coverRatio + Theme.spaceM + 34
+            // 高度按「封面 + 固定两行标题」算：以前只留 34dp，两行标题会被下一行封面盖掉
+            cellHeight: cellWidth * Theme.coverRatio + Theme.spaceS
+                        + Math.round(Theme.fontSizeLabelSmall * 1.35) * 2 + Theme.spaceS
             reuseItems: true
             cacheBuffer: cellHeight * 2
             Layout.leftMargin: Theme.pagePadding
@@ -670,7 +474,8 @@ Item {
                     text: model.display
                     font.pixelSize: Theme.fontSizeLabelSmall
                     font.weight: Font.Medium
-                    lineHeight: Theme.lineHeightLabel
+                    lineHeightMode: Text.FixedHeight
+                    lineHeight: Math.round(Theme.fontSizeLabelSmall * 1.35)
                     wrapMode: Text.Wrap
                     maximumLineCount: 2
                     elide: Text.ElideRight
@@ -811,7 +616,7 @@ Item {
         }
     }
 
-    // ---------------- 排序菜单 ----------------
+    // ---------------- 排序 ----------------
     function applySort(value) {
         switch (value) {
         case "addedDesc": AppController.setSort(0, false); break
@@ -828,36 +633,6 @@ Item {
         case "pagesAsc": AppController.setSort(4, true); break
         case "random": AppController.reshuffleRandom(); break
         }
-    }
-
-    AppMenu {
-        id: sortMenu
-        parent: root
-        x: root.width - width - Theme.pagePadding
-        y: Theme.appBarHeight + Theme.spaceS
-
-        entries: [
-            { text: "添加时间↓　新在前", value: "addedDesc", checked: AppController.sortMode === 0 && !AppController.sortAscending },
-            { text: "添加时间↑　旧在前", value: "addedAsc", checked: AppController.sortMode === 0 && AppController.sortAscending },
-            { separator: true },
-            { text: "名称 A-Z", value: "nameAsc", checked: AppController.sortMode === 1 && !AppController.sortAscending },
-            { text: "名称 Z-A", value: "nameDesc", checked: AppController.sortMode === 1 && AppController.sortAscending },
-            { separator: true },
-            { text: "作者 A-Z", value: "authorAsc", checked: AppController.sortMode === 2 && !AppController.sortAscending },
-            { text: "作者 Z-A", value: "authorDesc", checked: AppController.sortMode === 2 && AppController.sortAscending },
-            { separator: true },
-            { text: "社团 A-Z", value: "circleAsc", checked: AppController.sortMode === 6 && !AppController.sortAscending },
-            { text: "社团 Z-A", value: "circleDesc", checked: AppController.sortMode === 6 && AppController.sortAscending },
-            { separator: true },
-            { text: "文件大小↓　大在前", value: "sizeDesc", checked: AppController.sortMode === 3 && !AppController.sortAscending },
-            { text: "文件大小↑　小在前", value: "sizeAsc", checked: AppController.sortMode === 3 && AppController.sortAscending },
-            { separator: true },
-            { text: "页数↓　多在前", value: "pagesDesc", checked: AppController.sortMode === 4 && !AppController.sortAscending },
-            { text: "页数↑　少在前", value: "pagesAsc", checked: AppController.sortMode === 4 && AppController.sortAscending },
-            { separator: true },
-            { text: "随机洗牌", value: "random", checked: AppController.sortMode === 5 }
-        ]
-        onActivated: function(value) { applySort(value) }
     }
 
     AppMenu {
@@ -922,4 +697,380 @@ Item {
             }
         }
     }
+
+    // ---------------- 底部面板：目录 / 排序 / 设置 ----------------
+    // 目录上百个时侧边抽屉没法用：累积的扁平列表越长越难找，也看不出自己在第几层。
+    // 改成逐层进入 + 面包屑，面板里永远只有这一层的子目录。
+    Popup {
+        id: folderSheet
+        parent: root
+        width: root.width
+        // 每个分段按自己的内容给高度：
+        // 目录要看得见更多行；叶子层和设置页内容少，撑满只会留一大片空白。
+        height: {
+            if (tab === 0) {
+                return folderListView.count === 0 ? Math.min(root.height * 0.34, 300)
+                                                  : Math.min(root.height * 0.86, 700)
+            }
+            if (tab === 1) {
+                return Math.min(root.height * 0.66, 580)
+            }
+            return Math.min(contentItem.implicitHeight + Theme.spaceM, root.height * 0.7)
+        }
+        x: 0
+        y: root.height - height
+        modal: true
+        dim: true
+        focus: true
+        closePolicy: Popup.CloseOnPressOutside | Popup.CloseOnEscape
+
+        property int tab: 0   // 0 目录 / 1 排序 / 2 设置
+
+        background: Rectangle {
+            color: Theme.surfaceContainerLow
+            topLeftRadius: Theme.radiusL
+            topRightRadius: Theme.radiusL
+        }
+
+        contentItem: ColumnLayout {
+            spacing: 0
+
+            Rectangle {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.topMargin: Theme.spaceS
+                width: 36
+                height: 4
+                radius: 2
+                color: Theme.outlineVariant
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.leftMargin: Theme.pagePadding
+                Layout.rightMargin: Theme.pagePadding
+                Layout.topMargin: Theme.spaceM
+                spacing: Theme.spaceS
+
+                Label {
+                    Layout.fillWidth: true
+                    text: "目录与显示"
+                    font.pixelSize: Theme.fontSizeTitle
+                    font.weight: Font.Medium
+                    color: Theme.onSurface
+                }
+                AppChip {
+                    visible: folderSheet.tab === 0 && AppController.currentFolderName !== ""
+                             && AppController.canGoUpFolder
+                    text: "回到顶层"
+                    onClicked: AppController.goToCrumb(0)
+                }
+            }
+
+            // 分段
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.leftMargin: Theme.pagePadding
+                Layout.rightMargin: Theme.pagePadding
+                Layout.topMargin: Theme.spaceS
+                spacing: Theme.spaceS
+
+                AppChip {
+                    text: "目录"
+                    selected: folderSheet.tab === 0
+                    onClicked: folderSheet.tab = 0
+                }
+                AppChip {
+                    text: "排序"
+                    selected: folderSheet.tab === 1
+                    onClicked: folderSheet.tab = 1
+                }
+                AppChip {
+                    text: "设置"
+                    selected: folderSheet.tab === 2
+                    onClicked: folderSheet.tab = 2
+                }
+                Item { Layout.fillWidth: true }
+            }
+
+            // 面包屑：点任意一层直接跳回去
+            Flickable {
+                visible: folderSheet.tab === 0
+                Layout.fillWidth: true
+                Layout.preferredHeight: Theme.chipHeight
+                Layout.minimumHeight: Theme.chipHeight
+                Layout.leftMargin: Theme.pagePadding
+                Layout.rightMargin: Theme.pagePadding
+                Layout.topMargin: Theme.spaceS
+                contentWidth: crumbRow.implicitWidth
+                contentHeight: Theme.chipHeight
+                flickableDirection: Flickable.HorizontalFlick
+                boundsBehavior: Flickable.StopAtBounds
+
+                Row {
+                    id: crumbRow
+                    spacing: Theme.spaceXs
+
+                    Repeater {
+                        model: AppController.folderCrumbs
+
+                        Row {
+                            required property var modelData
+                            required property int index
+                            spacing: Theme.spaceXs
+
+                            Label {
+                                visible: index > 0
+                                text: "›"
+                                anchors.verticalCenter: parent.verticalCenter
+                                font.pixelSize: Theme.fontSizeLabelSmall
+                                color: Theme.onSurfaceVariant
+                            }
+                            AppChip {
+                                text: modelData.name
+                                selected: index === AppController.folderCrumbs.length - 1
+                                onClicked: AppController.goToCrumb(index)
+                            }
+                        }
+                    }
+                }
+            }
+
+            StackLayout {
+                currentIndex: folderSheet.tab
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.topMargin: Theme.spaceXs
+                Layout.bottomMargin: Theme.spaceS
+
+                // 子目录
+                Item {
+                    ColumnLayout {
+                        anchors.fill: parent
+                        spacing: 0
+
+                        Label {
+                            Layout.fillWidth: true
+                            Layout.leftMargin: Theme.pagePadding
+                            Layout.rightMargin: Theme.pagePadding
+                            Layout.topMargin: Theme.spaceS
+                            Layout.bottomMargin: Theme.spaceXs
+                            visible: folderListView.count === 0
+                            text: "这一层没有子目录，所有书都在这里了"
+                            font.pixelSize: Theme.fontSizeLabelSmall
+                            color: Theme.onSurfaceVariant
+                            wrapMode: Text.Wrap
+                        }
+
+                        ListView {
+                            id: folderListView
+                            clip: true
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            model: AppController.foldersModel
+                            boundsBehavior: Flickable.StopAtBounds
+
+                            delegate: ItemDelegate {
+                                width: ListView.view.width
+                                height: Theme.listItemCompact
+                                leftPadding: Theme.pagePadding
+                                rightPadding: Theme.pagePadding
+                                onClicked: AppController.openFolder(model.folderId, model.display)
+
+                                contentItem: RowLayout {
+                                    spacing: Theme.spaceS
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: model.display
+                                        font.pixelSize: Theme.fontSizeBody
+                                        color: Theme.onSurface
+                                        elide: Text.ElideRight
+                                    }
+                                    Label {
+                                        text: "›"
+                                        font.pixelSize: Theme.fontSizeTitle
+                                        color: Theme.onSurfaceVariant
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 排序
+                ListView {
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    model: [
+                        { label: "添加时间　新在前", value: "addedDesc", mode: 0, asc: false },
+                        { label: "添加时间　旧在前", value: "addedAsc", mode: 0, asc: true },
+                        { label: "名称 A-Z", value: "nameAsc", mode: 1, asc: false },
+                        { label: "名称 Z-A", value: "nameDesc", mode: 1, asc: true },
+                        { label: "作者 A-Z", value: "authorAsc", mode: 2, asc: false },
+                        { label: "作者 Z-A", value: "authorDesc", mode: 2, asc: true },
+                        { label: "社团 A-Z", value: "circleAsc", mode: 6, asc: false },
+                        { label: "社团 Z-A", value: "circleDesc", mode: 6, asc: true },
+                        { label: "文件大小　大在前", value: "sizeDesc", mode: 3, asc: false },
+                        { label: "文件大小　小在前", value: "sizeAsc", mode: 3, asc: true },
+                        { label: "页数　多在前", value: "pagesDesc", mode: 4, asc: false },
+                        { label: "页数　少在前", value: "pagesAsc", mode: 4, asc: true },
+                        { label: "随机洗牌", value: "random", mode: 5, asc: false }
+                    ]
+
+                    delegate: ItemDelegate {
+                        required property var modelData
+                        width: ListView.view.width
+                        height: Theme.listItemCompact
+                        leftPadding: Theme.pagePadding
+                        rightPadding: Theme.pagePadding
+                        highlighted: AppController.sortMode === modelData.mode
+                                     && AppController.sortAscending === modelData.asc
+                        background: Rectangle {
+                            color: parent.highlighted ? Theme.secondaryContainer : "transparent"
+                        }
+                        onClicked: root.applySort(modelData.value)
+
+                        contentItem: RowLayout {
+                            spacing: Theme.spaceS
+                            Label {
+                                Layout.fillWidth: true
+                                text: modelData.label
+                                font.pixelSize: Theme.fontSizeBody
+                                color: AppController.sortMode === modelData.mode
+                                       && AppController.sortAscending === modelData.asc
+                                       ? Theme.primary : Theme.onSurface
+                                elide: Text.ElideRight
+                            }
+                            Label {
+                                visible: AppController.sortMode === modelData.mode
+                                         && AppController.sortAscending === modelData.asc
+                                text: "✓"
+                                font.pixelSize: Theme.fontSizeBody
+                                color: Theme.primary
+                            }
+                        }
+                    }
+                }
+
+                // 设置
+                ColumnLayout {
+                    spacing: 0
+
+                    Label {
+                        Layout.leftMargin: Theme.pagePadding
+                        Layout.topMargin: Theme.spaceS
+                        text: "每行列数"
+                        font.pixelSize: Theme.fontSizeLabelSmall
+                        color: Theme.onSurfaceVariant
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: Theme.pagePadding
+                        Layout.rightMargin: Theme.pagePadding
+                        Layout.topMargin: Theme.spaceXs
+                        spacing: Theme.spaceS
+
+                        Repeater {
+                            model: [1, 2, 3, 4]
+                            AppChip {
+                                text: String(modelData)
+                                selected: AppController.columnCount === modelData
+                                onClicked: AppController.columnCount = modelData
+                            }
+                        }
+                        Item { Layout.fillWidth: true }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: Theme.pagePadding
+                        Layout.rightMargin: Theme.pagePadding
+                        Layout.topMargin: Theme.spaceM
+                        spacing: Theme.spaceS
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: "分页浏览"
+                            font.pixelSize: Theme.fontSizeLabel
+                            color: Theme.onSurfaceVariant
+                        }
+                        Switch {
+                            id: pagedSwitch
+                            Component.onCompleted: checked = AppController.pagedMode
+                            onClicked: AppController.pagedMode = checked
+                        }
+                    }
+
+                    ColumnLayout {
+                        visible: AppController.pagedMode
+                        Layout.fillWidth: true
+                        Layout.leftMargin: Theme.pagePadding
+                        Layout.rightMargin: Theme.pagePadding
+                        Layout.topMargin: Theme.spaceXs
+                        spacing: Theme.spaceXs
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: "每页 " + AppController.pageSize + " 本"
+                            font.pixelSize: Theme.fontSizeLabelSmall
+                            color: Theme.onSurfaceVariant
+                        }
+                        RowLayout {
+                            spacing: Theme.spaceS
+                            Repeater {
+                                model: [100, 50, 20]
+                                AppChip {
+                                    text: String(modelData)
+                                    selected: AppController.pageSize === modelData
+                                    onClicked: AppController.pageSize = modelData
+                                }
+                            }
+                            AppChip {
+                                text: "自定义…"
+                                selected: false
+                                onClicked: pageSizeDialog.open()
+                            }
+                            Item { Layout.fillWidth: true }
+                        }
+                    }
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 1
+                        Layout.topMargin: Theme.spaceM
+                        Layout.leftMargin: Theme.pagePadding
+                        Layout.rightMargin: Theme.pagePadding
+                        color: Theme.outlineVariant
+                    }
+
+                    ItemDelegate {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: Theme.listItemCompact
+                        leftPadding: Theme.pagePadding
+                        rightPadding: Theme.pagePadding
+                        text: "小说书架"
+                        font.pixelSize: Theme.fontSizeBody
+                        onClicked: {
+                            folderSheet.close()
+                            Novel.openShelf()
+                        }
+                    }
+                    ItemDelegate {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: Theme.listItemCompact
+                        leftPadding: Theme.pagePadding
+                        rightPadding: Theme.pagePadding
+                        text: "切换漫画库"
+                        font.pixelSize: Theme.fontSizeBody
+                        onClicked: {
+                            folderSheet.close()
+                            AppController.selectedLibraryId = -1
+                        }
+                    }
+
+                    Item { Layout.fillHeight: true }
+                }
+            }
+        }
+    }
+
 }
