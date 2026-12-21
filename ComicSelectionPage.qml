@@ -151,31 +151,37 @@ Item {
                 padding: 0
                 onClicked: historyDrawer.open()
 
+                // 手绘时钟。图形层固定 20x20 并整体居中：
+                // contentItem 会被按钮拉成 48x48，指针直接按 parent 坐标画会跑到圆外面。
                 contentItem: Item {
-                    implicitWidth: 20
-                    implicitHeight: 20
-                    Rectangle {
+                    Item {
                         anchors.centerIn: parent
-                        width: 16
-                        height: 16
-                        radius: 8
-                        color: "transparent"
-                        border.width: 2
-                        border.color: Theme.onSurface
-                    }
-                    Rectangle {
-                        x: parent.width / 2 - 1
-                        y: 6
-                        width: 2
-                        height: 5
-                        color: Theme.onSurface
-                    }
-                    Rectangle {
-                        x: parent.width / 2
-                        y: parent.height / 2 - 1
-                        width: 4
-                        height: 2
-                        color: Theme.onSurface
+                        width: 20
+                        height: 20
+
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: 16
+                            height: 16
+                            radius: 8
+                            color: "transparent"
+                            border.width: 2
+                            border.color: Theme.onSurface
+                        }
+                        Rectangle {
+                            x: 9
+                            y: 4
+                            width: 2
+                            height: 6
+                            color: Theme.onSurface
+                        }
+                        Rectangle {
+                            x: 10
+                            y: 9
+                            width: 4
+                            height: 2
+                            color: Theme.onSurface
+                        }
                     }
                 }
             }
