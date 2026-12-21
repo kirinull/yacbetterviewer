@@ -16,7 +16,8 @@ Control {
             id: content
             width: Math.min(page.width - Theme.pagePadding * 2, Theme.maxContentWidth)
             x: Math.max(Theme.pagePadding, (page.width - width) / 2)
-            y: Math.max(Theme.pagePadding, Math.min(page.height * 0.15, (page.height - height) / 2))
+            // 只放一个连接卡片时整体垂直居中，否则内容全挤在上五分之一、下半屏一片空
+            y: Math.max(Theme.pagePadding, (page.height - height) / 2)
             spacing: Theme.spaceL
 
             Label {
@@ -77,14 +78,6 @@ Control {
                         }
                     }
                 }
-            }
-
-            // 小说书架：不依赖漫画服务器，独立入口
-            AppButton {
-                Layout.fillWidth: true
-                variant: "text"
-                text: "打开小说书架"
-                onClicked: Novel.openShelf()
             }
 
             // 首次使用引导：地址为空时显示
